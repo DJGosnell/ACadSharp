@@ -894,8 +894,8 @@ namespace ACadSharp.IO.DWG
 
 				//R2013+:
 				if (this.R2013Plus)
-					//H : UNKNOWN (hard pointer)
-					objectPointers.DICTIONARY_VISUALSTYLE = _reader.HandleReference();
+					//H : UNKNOWN (hard pointer), null in the files AutoCAD writes
+					_reader.HandleReference();
 			}
 
 			//R2000 +:

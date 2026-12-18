@@ -1,5 +1,6 @@
 ﻿using ACadSharp.Header;
 using ACadSharp.IO.DWG.DwgStreamWriters;
+using ACadSharp.Objects;
 using CSUtilities.IO;
 using System.IO;
 using System.Text;
@@ -831,9 +832,9 @@ namespace ACadSharp.IO.DWG
 				//H : DICTIONARY(LAYOUTS)(hard pointer)
 				this._writer.HandleReference(DwgReferenceType.HardPointer, this._document.Layouts);
 				//H: DICTIONARY(PLOTSETTINGS)(hard pointer)
-				this._writer.HandleReference(DwgReferenceType.HardPointer, null);
+				this._writer.HandleReference(DwgReferenceType.HardPointer, this.rootEntry(CadDictionary.AcadPlotSettings));
 				//H: DICTIONARY(PLOTSTYLES)(hard pointer)
-				this._writer.HandleReference(DwgReferenceType.HardPointer, null);
+				this._writer.HandleReference(DwgReferenceType.HardPointer, this.rootEntry(CadDictionary.AcadPlotStyleName));
 			}
 
 			//R2004 +:
@@ -849,12 +850,12 @@ namespace ACadSharp.IO.DWG
 			if (this.R2007Plus)
 			{
 				//H: DICTIONARY(VISUALSTYLE)(hard pointer)
-				this._writer.HandleReference(DwgReferenceType.HardPointer, null);
+				this._writer.HandleReference(DwgReferenceType.HardPointer, this.rootEntry(CadDictionary.AcadVisualStyle));
 
 				//R2013+:
 				if (this.R2013Plus)
 				{
-					//H : UNKNOWN (hard pointer)	//DICTIONARY_VISUALSTYLE
+					//H : UNKNOWN (hard pointer), null in the files AutoCAD writes
 					this._writer.HandleReference(DwgReferenceType.HardPointer, null);
 				}
 			}
@@ -1060,6 +1061,21 @@ namespace ACadSharp.IO.DWG
 
 			//Write the size and merge the streams
 			this.writeSizeAndCrc();
+		}
+
+		/// <summary>
+		/// The dictionary of the root dictionary with a name, null when there is none; AutoCAD repairs a header without
+		/// these handles in a recover ("Setting hdr ... dict id").
+		/// </summary>
+		private CadDictionary rootEntry(string name)
+		{
+			if (this._document.RootDictionary != null
+				&& this._document.RootDictionary.TryGetEntry(name, out CadDictionary dictionary))
+			{
+				return dictionary;
+			}
+
+			return null;
 		}
 
 		private void writeSizeAndCrc()

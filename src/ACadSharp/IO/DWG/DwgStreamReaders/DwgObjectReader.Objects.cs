@@ -1231,7 +1231,15 @@ internal partial class DwgObjectReader : DwgSectionIO
 
 		//read display
 		style.DisplaySettings = this.readVisualStyleProperty(this._mergedReaders.ReadBitLong);
-		style.Brightness = this.readVisualStyleProperty(this._mergedReaders.ReadBitLong);
+		if (this.R2010Plus)
+		{
+			//44 Brightness, a double from R2010
+			style.Brightness = this.readVisualStyleProperty(this._mergedReaders.ReadBitDouble);
+		}
+		else
+		{
+			style.Brightness = this.readVisualStyleProperty(this._mergedReaders.ReadBitLong);
+		}
 		style.ShadowType = this.readVisualStyleProperty(() => (short)this._mergedReaders.ReadBitLong());
 
 		if (this._version == ACadVersion.AC1021)

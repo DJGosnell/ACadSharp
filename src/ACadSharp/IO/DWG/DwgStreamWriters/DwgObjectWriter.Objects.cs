@@ -2454,7 +2454,15 @@ internal partial class DwgObjectWriter : DwgSectionIO
 
 		//Write display
 		this.writeVisualStyleProperty(() => this._writer.WriteBitLong(visualStyle.DisplaySettings));
-		this.writeVisualStyleProperty(() => this._writer.WriteBitLong((int)visualStyle.Brightness));
+		if (this.R2010Plus)
+		{
+			//44 Brightness, a double from R2010 (AutoCAD rejects the object when it is written as a long)
+			this.writeVisualStyleProperty(() => this._writer.WriteBitDouble(visualStyle.Brightness));
+		}
+		else
+		{
+			this.writeVisualStyleProperty(() => this._writer.WriteBitLong((int)visualStyle.Brightness));
+		}
 		this.writeVisualStyleProperty(() => this._writer.WriteBitLong(visualStyle.ShadowType));
 
 		if (this._version == ACadVersion.AC1021)
