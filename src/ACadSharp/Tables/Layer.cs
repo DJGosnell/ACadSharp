@@ -13,7 +13,7 @@ namespace ACadSharp.Tables;
 /// </remarks>
 [DxfName(DxfFileToken.TableLayer)]
 [DxfSubClass(DxfSubclassMarker.Layer)]
-public class Layer : TableEntry
+public partial class Layer : TableEntry
 {
 	/// <summary>
 	/// Default layer in all cad formats, it will always exist in a file
