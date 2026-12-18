@@ -74,6 +74,10 @@ public class Layout : PlotSettings, IDxfClassDefined
 	/// <summary>
 	/// Viewport that was last active in this layout when the layout was current.
 	/// </summary>
+	/// <remarks>
+	/// A new paper space layout starts with its paper viewport (see <see cref="UpdatePaperViewport"/>), as AutoCAD
+	/// writes for a layout that was last used in paper space.
+	/// </remarks>
 	[DxfCodeValue(DxfReferenceType.Handle, 331)]
 	public Viewport LastActiveViewport
 	{
@@ -263,6 +267,17 @@ public class Layout : PlotSettings, IDxfClassDefined
 
 		clone._blockRecord = (BlockRecord)this._blockRecord?.Clone();
 
+		//The last active viewport refers to a viewport of the clone, at the same position.
+		clone._lastViewport = null;
+		if (this._lastViewport != null && this.Viewports != null && clone.Viewports != null)
+		{
+			int index = this.Viewports.ToList().IndexOf(this._lastViewport);
+			if (index >= 0)
+			{
+				clone._lastViewport = clone.Viewports.ElementAtOrDefault(index);
+			}
+		}
+
 		return clone;
 	}
 
@@ -291,7 +306,12 @@ public class Layout : PlotSettings, IDxfClassDefined
 	/// Ensures that the paper <see cref="Viewport"/> exists and updates its dimensions to match the current paper size.
 	/// </summary>
 	/// <remarks>If no <see cref="Viewport"/> is associated with the paper space, a new <see cref="Viewport"/> is created and added. This method
-	/// has no effect if the object is not a paper space.</remarks>
+	/// has no effect if the object is not a paper space.
+	/// <para>
+	/// The paper viewport is centered on the paper, its view shows the whole paper (<see cref="Viewport.ViewHeight"/> equal
+	/// to its height and <see cref="Viewport.ViewCenter"/> equal to its center), as in files AutoCAD saves, and it becomes
+	/// the <see cref="LastActiveViewport"/> when the layout has none.
+	/// </para></remarks>
 	public void UpdatePaperViewport()
 	{
 		if (!this.IsPaperSpace || this.AssociatedBlock == null)
@@ -304,10 +324,17 @@ public class Layout : PlotSettings, IDxfClassDefined
 			this.AddViewport(new Viewport());
 		}
 
-		// It doesn't take any real effect
-		this.PaperViewport.Height = this.PaperHeight;
-		this.PaperViewport.Width = this.PaperWidth;
-		this.PaperViewport.Center = new XYZ(this.PaperViewport.Width / 2, this.PaperViewport.Height / 2, 0);
+		Viewport paper = this.PaperViewport;
+		paper.Height = this.PaperHeight;
+		paper.Width = this.PaperWidth;
+		paper.Center = new XYZ(paper.Width / 2, paper.Height / 2, 0);
+		paper.ViewHeight = paper.Height;
+		paper.ViewCenter = new XY(paper.Center.X, paper.Center.Y);
+
+		if (this._lastViewport == null)
+		{
+			this._lastViewport = paper;
+		}
 	}
 
 	internal override void AssignDocument(CadDocument doc)
