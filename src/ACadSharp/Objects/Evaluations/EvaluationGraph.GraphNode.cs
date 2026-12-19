@@ -47,16 +47,19 @@ public partial class EvaluationGraph
 			{
 				if (value != null)
 				{
-					this._evaluationGraph.Document?.AddCadObject(value);
+					this._evaluationGraph?.Document?.AddCadObject(value);
 				}
 
 				if (this._expression != null)
 				{
-					this._evaluationGraph.Document?.RemoveCadObject(this._expression);
+					this._evaluationGraph?.Document?.RemoveCadObject(this._expression);
 				}
 
 				this._expression = value;
-				this._expression.Owner = this._evaluationGraph;
+				if (value != null)
+				{
+					value.Owner = this._evaluationGraph;
+				}
 			}
 		}
 
@@ -92,12 +95,20 @@ public partial class EvaluationGraph
 		/// <summary>
 		/// Creates a deep copy of this <see cref="Node"/>.
 		/// </summary>
-		/// <returns>A deep copy of this <see cref="Node"/>.</returns>
+		/// <returns>A deep copy of this <see cref="Node"/>, the copy does not belong to a graph.</returns>
 		public Node Clone()
+		{
+			return this.Clone(null);
+		}
+
+		internal Node Clone(EvaluationGraph owner)
 		{
 			Node clone = (Node)this.MemberwiseClone();
 
-			clone.Expression = (EvaluationExpression)this.Expression?.Clone();
+			//The copy must not share the expression or the graph, assigning the expression updates the document of the graph
+			clone._evaluationGraph = owner;
+			clone._expression = null;
+			clone.Expression = (EvaluationExpression)this._expression?.Clone();
 
 			return clone;
 		}

@@ -288,6 +288,24 @@ public class BlockRecord : TableEntry, IGeometricEntity
 	public override string SubclassMarker => DxfSubclassMarker.BlockRecord;
 
 	/// <summary>
+	/// Gets the visibility parameter of this block, null if the block has none.
+	/// </summary>
+	/// <remarks>
+	/// The parameter belongs to the dynamic block definition, for an anonymous block
+	/// that represents a dynamic block use <see cref="Source"/>.
+	/// </remarks>
+	public BlockVisibilityParameter VisibilityParameter
+	{
+		get
+		{
+			return this.EvaluationGraph?.Nodes
+				.Select(n => n.Expression)
+				.OfType<BlockVisibilityParameter>()
+				.FirstOrDefault();
+		}
+	}
+
+	/// <summary>
 	/// Block insertion units
 	/// </summary>
 	// [DxfCodeValue(70)]	//Table entry uses flags and has the same code but dwg saves also the block record flags
@@ -409,6 +427,155 @@ public class BlockRecord : TableEntry, IGeometricEntity
 	}
 
 	/// <summary>
+	/// Creates the visibility parameter of this block, and the evaluation graph that holds it if the block has none.
+	/// </summary>
+	/// <param name="name">Name of the parameter.</param>
+	/// <returns>The parameter of the block, the existing one if the block already has it.</returns>
+	/// <remarks>
+	/// The writers save the parameter only if <see cref="IO.CadWriterConfiguration.WriteDynamicBlockData"/> is set.
+	/// </remarks>
+	public BlockVisibilityParameter CreateVisibilityParameter(string name = "Visibility1")
+	{
+		BlockVisibilityParameter parameter = this.VisibilityParameter;
+		if (parameter != null)
+		{
+			return parameter;
+		}
+
+		CadDictionary dictionary = this.XDictionary;
+		if (dictionary == null)
+		{
+			dictionary = this.CreateExtendedDictionary();
+			dictionary.HardOwnerFlag = true;
+			dictionary.ClonningFlags = DictionaryCloningFlags.KeepExisting;
+		}
+
+		if (!dictionary.TryGetEntry(EvaluationGraph.DictionaryEntryName, out EvaluationGraph graph))
+		{
+			graph = new EvaluationGraph();
+			dictionary.Add(EvaluationGraph.DictionaryEntryName, graph);
+		}
+
+		int id = 1;
+		int index = 0;
+		foreach (EvaluationGraph.Node n in graph.Nodes)
+		{
+			id = Math.Max(id, n.Id + 1);
+			index++;
+		}
+
+		parameter = new BlockVisibilityParameter
+		{
+			Id = id,
+			Value98 = 33,
+			Value99 = 329,
+			ElementName = name,
+			Label = name,
+			Description = string.Empty,
+			Value281 = true,
+		};
+
+		EvaluationGraph.Node node = graph.CreateNode();
+		node.Index = index;
+		node.Id = id;
+		node.Flags = EvaluationGraph.NodeFlags.UnresTree;
+		node.Data1 = -1;
+		node.Data2 = -1;
+		node.Data3 = -1;
+		node.Data4 = -1;
+		node.Expression = parameter;
+
+		graph.Value96 = Math.Max(graph.Value96, id);
+		graph.Value97 = Math.Max(graph.Value97, id);
+
+		return parameter;
+	}
+
+	/// <summary>
+	/// Gets the entities of this block that are visible in a state of its visibility parameter.
+	/// </summary>
+	/// <param name="stateName">Name of the state.</param>
+	/// <returns>The entities in the order of <see cref="Entities"/>.</returns>
+	/// <exception cref="InvalidOperationException">The block has no visibility parameter.</exception>
+	/// <exception cref="ArgumentException">The parameter has no state with the name.</exception>
+	public IEnumerable<Entity> GetVisibleEntities(string stateName)
+	{
+		bool[] visible = this.getStateVisibility(stateName);
+
+		List<Entity> entities = new List<Entity>();
+		int i = 0;
+		foreach (Entity entity in this.Entities)
+		{
+			if (visible[i++])
+			{
+				entities.Add(entity);
+			}
+		}
+
+		return entities;
+	}
+
+	/// <summary>
+	/// Gets the anonymous block that represents this dynamic block in a state of its visibility parameter,
+	/// the block an <see cref="Insert"/> in that state refers to. The block is created if the document has none.
+	/// </summary>
+	/// <param name="stateName">Name of the state.</param>
+	/// <returns>
+	/// An anonymous block in the document of this block with a copy of each entity, the entities hidden in the state
+	/// are flagged as invisible, and <see cref="Source"/> set to this block.
+	/// </returns>
+	/// <exception cref="InvalidOperationException">The block has no visibility parameter or is not in a document.</exception>
+	/// <exception cref="ArgumentException">The parameter has no state with the name.</exception>
+	public BlockRecord GetVisibilityRepresentation(string stateName)
+	{
+		if (this.Document == null)
+		{
+			throw new InvalidOperationException("The block must be in a document.");
+		}
+
+		bool[] visible = this.getStateVisibility(stateName);
+
+		foreach (BlockRecord record in this.Document.BlockRecords)
+		{
+			if (record != this && record.Source == this && record.matchesVisibility(visible))
+			{
+				return record;
+			}
+		}
+
+		int n = 1;
+		while (this.Document.BlockRecords.Contains($"*U{n}"))
+		{
+			n++;
+		}
+
+		BlockRecord representation = new BlockRecord($"*U{n}");
+		representation.IsAnonymous = true;
+		representation.Units = this.Units;
+		representation.IsExplodable = this.IsExplodable;
+		representation.CanScale = this.CanScale;
+		representation.BlockEntity.BasePoint = this.BlockEntity.BasePoint;
+
+		int i = 0;
+		foreach (Entity entity in this.Entities)
+		{
+			Entity copy = (Entity)entity.Clone();
+			copy.IsInvisible = !visible[i++];
+			representation.Entities.Add(copy);
+		}
+
+		this.Document.BlockRecords.Add(representation);
+
+		representation.ExtendedData.Add(AppId.BlockRepBTag, new ExtendedData(new ExtendedDataRecord[]
+		{
+			new ExtendedDataInteger16(1),
+			new ExtendedDataHandle(this.Handle),
+		}));
+
+		return representation;
+	}
+
+	/// <summary>
 	/// Create an entity sorter table for this block.
 	/// </summary>
 	/// <returns></returns>
@@ -497,6 +664,51 @@ public class BlockRecord : TableEntry, IGeometricEntity
 		this.Document.UnregisterCollection(this.Entities);
 
 		base.UnassignDocument();
+	}
+
+	internal bool matchesVisibility(bool[] visible)
+	{
+		if (this.Entities.Count != visible.Length)
+		{
+			return false;
+		}
+
+		int i = 0;
+		foreach (Entity entity in this.Entities)
+		{
+			if (entity.IsInvisible == visible[i++])
+			{
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	internal bool[] getStateVisibility(string stateName)
+	{
+		BlockVisibilityParameter parameter = this.VisibilityParameter;
+		if (parameter == null)
+		{
+			throw new InvalidOperationException("The block has no visibility parameter.");
+		}
+
+		if (stateName == null || !parameter.States.TryGetValue(stateName, out BlockVisibilityParameter.State state))
+		{
+			throw new ArgumentException($"State {stateName} not found.", nameof(stateName));
+		}
+
+		HashSet<Entity> controlled = new HashSet<Entity>(parameter.Entities);
+		HashSet<Entity> shown = new HashSet<Entity>(state.Entities);
+
+		bool[] visible = new bool[this.Entities.Count];
+		int i = 0;
+		foreach (Entity entity in this.Entities)
+		{
+			visible[i++] = shown.Contains(entity) || !controlled.Contains(entity);
+		}
+
+		return visible;
 	}
 
 	private void onEntitiesBeforeRemove(object sender, CollectionChangedEventArgs e)

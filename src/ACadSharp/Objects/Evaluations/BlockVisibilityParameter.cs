@@ -68,6 +68,66 @@ public partial class BlockVisibilityParameter : Block1PtParameter, IDxfClassDefi
 		this._states.Add(state.Name, state);
 	}
 
+	/// <summary>
+	/// Creates a state and adds it to the collection.
+	/// </summary>
+	/// <param name="name">Name of the state, unique within the parameter.</param>
+	/// <param name="visibleEntities">Entities of the dynamic block that are visible in the state.</param>
+	/// <returns>The state added.</returns>
+	/// <remarks>
+	/// Entities not yet in <see cref="Entities"/> are added to it.
+	/// </remarks>
+	public State AddState(string name, IEnumerable<Entity> visibleEntities)
+	{
+		if (string.IsNullOrEmpty(name))
+		{
+			throw new ArgumentNullException(nameof(name));
+		}
+
+		if (visibleEntities == null)
+		{
+			throw new ArgumentNullException(nameof(visibleEntities));
+		}
+
+		State state = new State { Name = name };
+		foreach (Entity entity in visibleEntities)
+		{
+			if (!state.Entities.Contains(entity))
+			{
+				state.Entities.Add(entity);
+			}
+
+			if (!this.Entities.Contains(entity))
+			{
+				this.Entities.Add(entity);
+			}
+		}
+
+		this.AddState(state);
+
+		return state;
+	}
+
+	/// <summary>
+	/// Gets whether an entity of the dynamic block is visible in a state.
+	/// </summary>
+	/// <param name="entity">Entity of the dynamic block.</param>
+	/// <param name="stateName">Name of the state.</param>
+	/// <returns>
+	/// True if the entity is listed in the state or is not in <see cref="Entities"/>,
+	/// the entities this parameter controls.
+	/// </returns>
+	/// <exception cref="ArgumentException">The parameter has no state with the name.</exception>
+	public bool IsVisible(Entity entity, string stateName)
+	{
+		if (stateName == null || !this._states.TryGetValue(stateName, out State state))
+		{
+			throw new ArgumentException($"State {stateName} not found.", nameof(stateName));
+		}
+
+		return state.Entities.Contains(entity) || !this.Entities.Contains(entity);
+	}
+
 	/// <inheritdoc/>
 	public override CadObject Clone()
 	{

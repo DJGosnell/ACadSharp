@@ -7,7 +7,9 @@ using CSMath;
 using CSMath.Extensions;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using ACadSharp.Objects.Evaluations;
 
 namespace ACadSharp.Entities;
 
@@ -35,6 +37,40 @@ public class Insert : Entity, IOrientable
 	/// </summary>
 	[DxfCodeValue(DxfReferenceType.Name, 2)]
 	public BlockRecord Block { get; internal set; }
+
+	/// <summary>
+	/// Gets the dynamic block definition this insert comes from, null if the insert is not of a dynamic block.
+	/// </summary>
+	/// <remarks>
+	/// An insert of a dynamic block refers in <see cref="Block"/> to an anonymous block with the geometry of its state,
+	/// the definition is taken from the representation data of the insert or from <see cref="BlockRecord.Source"/>.
+	/// </remarks>
+	public BlockRecord DynamicBlock
+	{
+		get
+		{
+			if (this.XDictionary != null
+				&& this.XDictionary.TryGetEntry(BlockRepresentationEntryName, out CadDictionary representation)
+				&& representation.TryGetEntry(RepresentationDataEntryName, out BlockRepresentationData data)
+				&& data.Block != null)
+			{
+				return data.Block;
+			}
+
+			if (this.Block == null)
+			{
+				return null;
+			}
+
+			BlockRecord source = this.Block.Source;
+			if (source != null)
+			{
+				return source;
+			}
+
+			return this.Block.IsDynamic ? this.Block : null;
+		}
+	}
 
 	/// <summary>
 	/// Column count
@@ -150,6 +186,60 @@ public class Insert : Entity, IOrientable
 	public override string SubclassMarker => this.IsMultiple ? DxfSubclassMarker.MInsert : DxfSubclassMarker.Insert;
 
 	/// <summary>
+	/// Gets the name of the visibility state this insert selects,
+	/// null if <see cref="DynamicBlock"/> is null or has no visibility parameter.
+	/// </summary>
+	/// <remarks>
+	/// The name is read from the block data stored with the insert. Without that data it is the state whose
+	/// visible entities match the anonymous block of the insert, and the first state of the parameter
+	/// for an insert that refers to the definition itself.
+	/// </remarks>
+	public string VisibilityState
+	{
+		get
+		{
+			BlockRecord definition = this.DynamicBlock;
+			BlockVisibilityParameter parameter = definition?.VisibilityParameter;
+			if (parameter == null)
+			{
+				return null;
+			}
+
+			if (this.XDictionary != null
+				&& this.XDictionary.TryGetEntry(BlockRepresentationEntryName, out CadDictionary representation)
+				&& representation.TryGetEntry(AppDataCacheEntryName, out CadDictionary cache)
+				&& cache.TryGetEntry(EnhancedBlockDataEntryName, out CadDictionary blockData)
+				&& blockData.TryGetEntry(parameter.Id.ToString(CultureInfo.InvariantCulture), out XRecord record))
+			{
+				foreach (XRecord.Entry entry in record.Entries)
+				{
+					if (entry.Code == 1
+						&& entry.Value is string name
+						&& parameter.States.TryGetValue(name, out BlockVisibilityParameter.State stored))
+					{
+						return stored.Name;
+					}
+				}
+			}
+
+			if (this.Block == definition)
+			{
+				return parameter.States.Values.FirstOrDefault()?.Name;
+			}
+
+			foreach (BlockVisibilityParameter.State state in parameter.States.Values)
+			{
+				if (this.Block.matchesVisibility(definition.getStateVisibility(state.Name)))
+				{
+					return state.Name;
+				}
+			}
+
+			return null;
+		}
+	}
+
+	/// <summary>
 	/// X scale factor.
 	/// </summary>
 	[DxfCodeValue(41)]
@@ -166,6 +256,26 @@ public class Insert : Entity, IOrientable
 	/// </summary>
 	[DxfCodeValue(43)]
 	public double ZScale { get; set; } = 1;
+
+	/// <summary>
+	/// Entry name in the extended dictionary of an insert for the dictionary with the dynamic block data.
+	/// </summary>
+	public const string BlockRepresentationEntryName = "AcDbBlockRepresentation";
+
+	/// <summary>
+	/// Entry name in the block representation dictionary for the <see cref="BlockRepresentationData"/>.
+	/// </summary>
+	public const string RepresentationDataEntryName = "AcDbRepData";
+
+	/// <summary>
+	/// Entry name in the block representation dictionary for the dictionary with the cached application data.
+	/// </summary>
+	public const string AppDataCacheEntryName = "AppDataCache";
+
+	/// <summary>
+	/// Entry name in the application data cache for the dictionary with one record per parameter of the dynamic block.
+	/// </summary>
+	public const string EnhancedBlockDataEntryName = "ACAD_ENHANCEDBLOCKDATA";
 
 	/// <summary>
 	/// Constructor to reference an insert to a block record
@@ -353,6 +463,74 @@ public class Insert : Entity, IOrientable
 	}
 
 	/// <summary>
+	/// Selects a visibility state of the dynamic block of this insert.
+	/// </summary>
+	/// <param name="stateName">Name of a state of the visibility parameter of <see cref="DynamicBlock"/>.</param>
+	/// <remarks>
+	/// <see cref="Block"/> changes to the anonymous block of the state, see <see cref="BlockRecord.GetVisibilityRepresentation(string)"/>,
+	/// and the state is stored in the extended dictionary of the insert.
+	/// The writers save the dynamic block data only if <see cref="CadWriterConfiguration.WriteDynamicBlockData"/> is set.
+	/// </remarks>
+	/// <exception cref="InvalidOperationException">
+	/// The insert is not in a document, or is not of a dynamic block with a visibility parameter.
+	/// </exception>
+	/// <exception cref="ArgumentException">The parameter has no state with the name.</exception>
+	public void SetVisibilityState(string stateName)
+	{
+		if (this.Document == null)
+		{
+			throw new InvalidOperationException("The insert must be in a document.");
+		}
+
+		BlockRecord definition = this.DynamicBlock;
+		BlockVisibilityParameter parameter = definition?.VisibilityParameter;
+		if (parameter == null)
+		{
+			throw new InvalidOperationException("The insert is not of a dynamic block with a visibility parameter.");
+		}
+
+		this.Block = definition.GetVisibilityRepresentation(stateName);
+		stateName = parameter.States[stateName].Name;
+
+		CadDictionary dictionary = this.XDictionary;
+		if (dictionary == null)
+		{
+			dictionary = this.CreateExtendedDictionary();
+			dictionary.HardOwnerFlag = true;
+			dictionary.ClonningFlags = DictionaryCloningFlags.KeepExisting;
+		}
+
+		CadDictionary representation = getOrCreateDictionary(dictionary, BlockRepresentationEntryName);
+
+		if (!representation.TryGetEntry(RepresentationDataEntryName, out BlockRepresentationData data))
+		{
+			data = new BlockRepresentationData { Version = 1 };
+			representation.Add(RepresentationDataEntryName, data);
+		}
+
+		data.Block = definition;
+
+		CadDictionary cache = getOrCreateDictionary(representation, AppDataCacheEntryName);
+		CadDictionary blockData = getOrCreateDictionary(cache, EnhancedBlockDataEntryName);
+
+		string key = parameter.Id.ToString(CultureInfo.InvariantCulture);
+		if (!blockData.TryGetEntry(key, out XRecord record))
+		{
+			record = new XRecord { CloningFlags = DictionaryCloningFlags.KeepExisting };
+			blockData.Add(key, record);
+		}
+
+		//Same layout as the record AutoCAD stores for a visibility parameter
+		record.Clear();
+		record.CreateEntry(1071, 135625452);
+		record.CreateEntry(1071, 184556386);
+		record.CreateEntry(70, (short)25);
+		record.CreateEntry(70, (short)104);
+		record.CreateEntry(10, parameter.Location);
+		record.CreateEntry(1, stateName);
+	}
+
+	/// <summary>
 	/// Updates all attribute definitions contained in the block reference as <see cref="AttributeDefinition"/> entities in the insert.
 	/// </summary>
 	/// <remarks>
@@ -411,6 +589,17 @@ public class Insert : Entity, IOrientable
 		this.Document.UnregisterCollection(this.Attributes);
 
 		base.UnassignDocument();
+	}
+
+	private static CadDictionary getOrCreateDictionary(CadDictionary parent, string name)
+	{
+		if (!parent.TryGetEntry(name, out CadDictionary dictionary))
+		{
+			dictionary = new CadDictionary { HardOwnerFlag = true, ClonningFlags = DictionaryCloningFlags.KeepExisting };
+			parent.Add(name, dictionary);
+		}
+
+		return dictionary;
 	}
 
 	private void initCollections()

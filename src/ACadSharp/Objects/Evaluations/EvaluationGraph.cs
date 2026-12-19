@@ -59,7 +59,7 @@ public partial class EvaluationGraph : NonGraphicalObject, IDxfClassDefined
 		clone._nodes = new List<Node>();
 		foreach (var item in this._nodes)
 		{
-			clone._nodes.Add((Node)item.Clone());
+			clone._nodes.Add(item.Clone(clone));
 		}
 
 		clone.Edges = new List<Edge>();
