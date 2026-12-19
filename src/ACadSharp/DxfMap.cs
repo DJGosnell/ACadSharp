@@ -101,12 +101,13 @@ namespace ACadSharp
 
 			_cache.TryAdd(type, map);
 
-			if (tryGetFromCache(type, out map))
+			//The cache can be cleared by another thread at any moment, the built map stands in for a missed read
+			if (tryGetFromCache(type, out DxfMap cached))
 			{
-				return map;
+				return cached;
 			}
 
-			return map;
+			return copy(map);
 		}
 
 		/// <summary>
@@ -129,23 +130,29 @@ namespace ACadSharp
 
 			if (_cache.TryGetValue(type, out var curr))
 			{
-				map = new DxfMap();
-				map.Name = curr.Name;
-
-				foreach (var p in curr.DxfProperties)
-				{
-					map.DxfProperties.Add(p.Key, p.Value);
-				}
-
-				foreach (var sub in curr.SubClasses)
-				{
-					map.SubClasses.Add(sub.Key, sub.Value);
-				}
-
+				map = copy(curr);
 				return true;
 			}
 
 			return false;
+		}
+
+		private static DxfMap copy(DxfMap source)
+		{
+			DxfMap map = new DxfMap();
+			map.Name = source.Name;
+
+			foreach (var p in source.DxfProperties)
+			{
+				map.DxfProperties.Add(p.Key, p.Value);
+			}
+
+			foreach (var sub in source.SubClasses)
+			{
+				map.SubClasses.Add(sub.Key, sub.Value);
+			}
+
+			return map;
 		}
 	}
 }
