@@ -520,7 +520,8 @@ internal partial class DwgObjectWriter : DwgSectionIO
 
 	private void writeEntity(Entity entity)
 	{
-		List<Entity> children = new List<Entity>();
+		//Created by the entities that own others; most do not
+		List<Entity> children = null;
 		Seqend seqend = null;
 
 		this.writeCommonEntityData(entity);
@@ -574,7 +575,7 @@ internal partial class DwgObjectWriter : DwgSectionIO
 			case Insert insert:
 				this.writeInsert(insert);
 
-				children.AddRange(insert.Attributes);
+				(children ??= new List<Entity>()).AddRange(insert.Attributes);
 
 				seqend = insert.Attributes.Seqend;
 				break;
@@ -619,23 +620,23 @@ internal partial class DwgObjectWriter : DwgSectionIO
 				{
 					case PolyfaceMesh faceMesh:
 						this.writePolyfaceMesh(faceMesh);
-						children.AddRange(faceMesh.Faces);
+						(children ??= new List<Entity>()).AddRange(faceMesh.Faces);
 						children.AddRange(faceMesh.Vertices);
 						seqend = faceMesh.Vertices.Seqend;
 						break;
 					case Polyline2D pline2d:
 						this.writePolyline2D(pline2d);
-						children.AddRange(pline2d.Vertices);
+						(children ??= new List<Entity>()).AddRange(pline2d.Vertices);
 						seqend = pline2d.Vertices.Seqend;
 						break;
 					case Polyline3D pline3d:
 						this.writePolyline3D(pline3d);
-						children.AddRange(pline3d.Vertices);
+						(children ??= new List<Entity>()).AddRange(pline3d.Vertices);
 						seqend = pline3d.Vertices.Seqend;
 						break;
 					case PolygonMesh polygonMesh:
 						this.writePolygonMesh(polygonMesh);
-						children.AddRange(polygonMesh.Vertices);
+						(children ??= new List<Entity>()).AddRange(polygonMesh.Vertices);
 						seqend = polygonMesh.Vertices.Seqend;
 						break;
 					default:
@@ -733,7 +734,10 @@ internal partial class DwgObjectWriter : DwgSectionIO
 
 		this.registerObject(entity);
 
-		this.writeChildEntities(children, seqend);
+		if (children != null)
+		{
+			this.writeChildEntities(children, seqend);
+		}
 	}
 
 	private void writeExtrudedSurface(ExtrudedSurface extrudedSurface)

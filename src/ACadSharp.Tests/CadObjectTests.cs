@@ -35,6 +35,47 @@ public class CadObjectTests
 	}
 
 	[Fact]
+	public void IsValidReturnsItsOwnErrorsTest()
+	{
+		CadDocument doc = new CadDocument();
+		Line valid = new Line();
+		Line invalid = new Line { Normal = CSMath.XYZ.Zero };
+		doc.Entities.Add(valid);
+		doc.Entities.Add(invalid);
+
+		//The overload without errors, before and between the calls that return them
+		Assert.True(valid.IsValid(ACadSharp.IO.CadFileFormat.DWG, ACadVersion.AC1032));
+		Assert.False(invalid.IsValid(ACadSharp.IO.CadFileFormat.DWG, ACadVersion.AC1032));
+
+		Assert.False(invalid.IsValid(ACadSharp.IO.CadFileFormat.DWG, ACadVersion.AC1032, out IList<string> errors));
+		Assert.True(valid.IsValid(ACadSharp.IO.CadFileFormat.DWG, ACadVersion.AC1032));
+		Assert.True(valid.IsValid(ACadSharp.IO.CadFileFormat.DWG, ACadVersion.AC1032, out IList<string> none));
+		Assert.False(invalid.IsValid(ACadSharp.IO.CadFileFormat.DWG, ACadVersion.AC1032));
+
+		Assert.Single(errors);
+		Assert.Empty(none);
+		Assert.NotSame(errors, none);
+	}
+
+	[Fact]
+	public void WriteCreatesNoReactorsOrExtendedDataTest()
+	{
+		CadDocument doc = new CadDocument();
+		Line line = new Line();
+		doc.Entities.Add(line);
+
+		using (System.IO.MemoryStream stream = new System.IO.MemoryStream())
+		{
+			ACadSharp.IO.DwgWriter.Write(stream, doc);
+		}
+
+		Assert.Null(line.ReactorList);
+		Assert.False(line.HasExtendedData);
+		Assert.Empty(line.Reactors);
+		Assert.Empty(line.ExtendedData);
+	}
+
+	[Fact]
 	public void CleanReactorsTest()
 	{
 		Line main = new Line();

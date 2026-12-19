@@ -23,6 +23,11 @@ public class ExtendedDataDictionary : IEnumerable<KeyValuePair<AppId, ExtendedDa
 	/// </summary>
 	public CadObject Owner { get; }
 
+	/// <summary>
+	/// Number of entries.
+	/// </summary>
+	internal int Count { get { return this._data.Count; } }
+
 	private readonly Dictionary<AppId, ExtendedData> _data = new Dictionary<AppId, ExtendedData>();
 
 	/// <summary>

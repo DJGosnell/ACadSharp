@@ -29,7 +29,10 @@ public abstract class Table<T> : CadObject, ITable, ICadCollection<T>, IObservab
 
 	protected readonly Dictionary<string, T> entries = new Dictionary<string, T>(StringComparer.OrdinalIgnoreCase);
 
-	private readonly CadObjectReferenceHandler<string, T> _referenceHandler = new();
+	private readonly CadObjectReferenceHandler<string, T> _referenceHandler = new(
+		typeof(T) == typeof(Layer) ? ReferenceSlotKind.Layer
+		: typeof(T) == typeof(LineType) ? ReferenceSlotKind.LineType
+		: ReferenceSlotKind.None);
 
 	protected Table()
 	{ }
@@ -208,6 +211,41 @@ public abstract class Table<T> : CadObject, ITable, ICadCollection<T>, IObservab
 		this.RemoveReference(existing.Name, owner);
 		this._referenceHandler.AddReference(existing.Name, owner, assignValue);
 		assignValue(existing);
+
+		return existing;
+	}
+
+	/// <summary>
+	/// <see cref="UpdateReference(CadObject, T, Action{T})"/> with an assignment that receives the owner, so the caller
+	/// passes one delegate for every owner.
+	/// </summary>
+	internal T UpdateReference(CadObject owner, T entry, Action<CadObject, T> assignValue)
+	{
+		if (owner == null)
+		{
+			throw new ArgumentNullException(nameof(owner), "The reference cannot be null.");
+		}
+
+		if (entry == null)
+		{
+			throw new ArgumentNullException(nameof(entry));
+		}
+
+		if (assignValue == null)
+		{
+			throw new ArgumentNullException(nameof(assignValue));
+		}
+
+		if (owner.Document != this.Document)
+		{
+			throw new ArgumentException("The reference must belong to the same document as the table.", nameof(owner));
+		}
+
+		var existing = this.TryAdd(entry);
+
+		this.RemoveReference(existing.Name, owner);
+		this._referenceHandler.AddReference(existing.Name, owner, assignValue);
+		assignValue(owner, existing);
 
 		return existing;
 	}

@@ -35,6 +35,14 @@ namespace ACadSharp.IO.DWG
 			this.Seed = seed;
 		}
 
+		/// <summary>
+		/// Starts a new check with a seed, so one handler serves many checks on the same stream.
+		/// </summary>
+		public void Reset(ushort seed)
+		{
+			this.Seed = seed;
+		}
+
 		public override int Read(byte[] buffer, int offset, int count)
 		{
 			int nbytes = this._stream.Read(buffer, offset, count);
@@ -61,6 +69,17 @@ namespace ACadSharp.IO.DWG
 				this.Seed = decode(this.Seed, buffer[index]);
 
 			this._stream.Write(buffer, offset, count);
+		}
+
+		/// <inheritdoc/>
+		/// <remarks>
+		/// Without this the base class writes the byte through a new array of one byte.
+		/// </remarks>
+		public override void WriteByte(byte value)
+		{
+			this.Seed = decode(this.Seed, value);
+
+			this._stream.WriteByte(value);
 		}
 
 		public static ushort GetCRCValue(ushort seed, byte[] buffer, long startPos, long endPos)

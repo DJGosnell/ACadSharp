@@ -23,7 +23,7 @@ internal partial class DwgObjectWriter : DwgSectionIO
 	/// <summary>
 	/// Key : handle | Value : Offset
 	/// </summary>
-	public Dictionary<ulong, long> Map { get; } = new Dictionary<ulong, long>();
+	public DwgHandleMap Map { get; }
 
 	public override string SectionName => DwgSectionDefinition.AcDbObjects;
 
@@ -45,6 +45,8 @@ internal partial class DwgObjectWriter : DwgSectionIO
 	/// many entities referenced it.
 	/// </summary>
 	private readonly HashSet<BookColor> _colorlessBookColorsReported = new();
+
+	private readonly CRC8StreamHandler _crc;
 
 	private CadDocument _document;
 
@@ -70,6 +72,10 @@ internal partial class DwgObjectWriter : DwgSectionIO
 	{
 		this._stream = stream;
 		this._document = document;
+		this._crc = new CRC8StreamHandler(stream, 0xC0C1);
+
+		//One entry per object written: sized once instead of doubling while the objects are written
+		this.Map = new DwgHandleMap(document.ObjectCount);
 
 		this._msmain = new MemoryStream();
 		this._writer = DwgStreamWriterBase.GetMergedWriter(document.Header.Version, this._msmain, encoding);
@@ -85,8 +91,10 @@ internal partial class DwgObjectWriter : DwgSectionIO
 		//RL value of 0x0dca (meaning unknown).
 		if (this.R2004Plus)
 		{
-			byte[] arr = LittleEndianConverter.Instance.GetBytes((int)0xDCA);
-			this._stream.Write(arr, 0, arr.Length);
+			this._stream.WriteByte(0xCA);
+			this._stream.WriteByte(0x0D);
+			this._stream.WriteByte(0);
+			this._stream.WriteByte(0);
 		}
 
 		this.enqueueValidObject(this._document.RootDictionary);
@@ -177,7 +185,8 @@ internal partial class DwgObjectWriter : DwgSectionIO
 
 		//Set the position to the entity to find
 		long position = this._stream.Position;
-		CRC8StreamHandler crc = new CRC8StreamHandler(this._stream, 0xC0C1);
+		CRC8StreamHandler crc = this._crc;
+		crc.Reset(0xC0C1);
 
 		//MS : Size of object, not including the CRC
 		uint size = (uint)this._msmain.Length;
@@ -195,7 +204,8 @@ internal partial class DwgObjectWriter : DwgSectionIO
 
 		//Write the object in the stream
 		crc.Write(this._msmain.GetBuffer(), 0, (int)this._msmain.Length);
-		this._stream.Write(LittleEndianConverter.Instance.GetBytes(crc.Seed), 0, 2);
+		this._stream.WriteByte((byte)crc.Seed);
+		this._stream.WriteByte((byte)(crc.Seed >> 8));
 
 		this.Map.Add(cadObject.Handle, position);
 	}
@@ -479,7 +489,7 @@ internal partial class DwgObjectWriter : DwgSectionIO
 		this._writer.Main.HandleReference(cadObject);
 
 		//Extended object data, if any
-		this.writeExtendedData(cadObject.ExtendedData);
+		this.writeExtendedData(cadObject);
 	}
 
 	private void writeCommonEntityData(Entity entity)
@@ -1161,12 +1171,13 @@ internal partial class DwgObjectWriter : DwgSectionIO
 		}
 	}
 
-	private void writeExtendedData(ExtendedDataDictionary data)
+	private void writeExtendedData(CadObject cadObject)
 	{
-		if (this.WriteXData)
+		//An object without extended data keeps no dictionary: asking for it would create one per object
+		if (this.WriteXData && cadObject.HasExtendedData)
 		{
 			//EED size BS size of extended entity data, if any
-			foreach (var item in data)
+			foreach (var item in cadObject.ExtendedData)
 			{
 				this.writeExtendedDataEntry(item.Key, item.Value);
 			}
@@ -1517,11 +1528,16 @@ internal partial class DwgObjectWriter : DwgSectionIO
 		//Numreactors S number of reactors in this object
 		cadObject.CleanReactors();
 
-		this._writer.WriteBitLong(cadObject.Reactors.Count());
-		foreach (var item in cadObject.Reactors)
+		//An object without reactors keeps no list: asking for it would create one per object
+		List<CadObject> reactors = cadObject.ReactorList;
+		this._writer.WriteBitLong(reactors?.Count ?? 0);
+		if (reactors != null)
 		{
-			//[Reactors (soft pointer)]
-			this._writer.HandleReference(DwgReferenceType.SoftPointer, item);
+			foreach (var item in reactors)
+			{
+				//[Reactors (soft pointer)]
+				this._writer.HandleReference(DwgReferenceType.SoftPointer, item);
+			}
 		}
 
 		bool noDictionary = cadObject.XDictionary == null;

@@ -19,6 +19,11 @@ internal class DwgFileHeaderWriterAC18 : DwgFileHeaderWriterBase<DwgFileHeaderAC
 
 	private readonly List<DwgLocalSectionMap> _localSectionsMaps = new List<DwgLocalSectionMap>();
 
+	//The page being compressed and its data as written: used again for every page
+	private readonly MemoryStream _pageData = new MemoryStream();
+
+	private byte[] _pageSource;
+
 	public DwgFileHeaderWriterAC18(Stream stream, Encoding encoding, CadDocument document) : base(stream, encoding, document)
 	{
 		// File header info
@@ -65,6 +70,17 @@ internal class DwgFileHeaderWriterAC18 : DwgFileHeaderWriterBase<DwgFileHeaderAC
 		}
 	}
 
+	/// <inheritdoc/>
+	public override Stream OpenSection(string name, bool isCompressed, int decompsize = 0x7400)
+	{
+		DwgSectionDescriptor descriptor = new DwgSectionDescriptor(name);
+		this.FileHeader.AddSection(descriptor);
+		descriptor.DecompressedSize = (ulong)decompsize;
+		descriptor.CompressedCode = !isCompressed ? 1 : 2;
+
+		return new SectionStream(this, descriptor, isCompressed);
+	}
+
 	public override void WriteFile()
 	{
 		this.FileHeader.SectionArrayPageSize = (uint)(this._localSectionsMaps.Count + 2);
@@ -80,18 +96,20 @@ internal class DwgFileHeaderWriterAC18 : DwgFileHeaderWriterBase<DwgFileHeaderAC
 
 	protected MemoryStream applyCompression(byte[] buffer, int decompressedSize, ulong offset, int totalSize, bool isCompressed)
 	{
-		MemoryStream stream = new MemoryStream();
+		//The stream returned is valid until the next page
+		MemoryStream stream = this._pageData;
+		stream.SetLength(0);
 		if (isCompressed)
 		{
-			MemoryStream holder = new MemoryStream(decompressedSize);
-			holder.Write(buffer, (int)offset, totalSize);
-			int diff = decompressedSize - totalSize;
-			for (int i = 0; i < diff; i++)
+			if (this._pageSource == null || this._pageSource.Length < decompressedSize)
 			{
-				holder.WriteByte(0);
+				this._pageSource = new byte[decompressedSize];
 			}
 
-			this._compressor.Compress(holder.GetBuffer(), 0, decompressedSize, stream);
+			Buffer.BlockCopy(buffer, (int)offset, this._pageSource, 0, totalSize);
+			Array.Clear(this._pageSource, totalSize, decompressedSize - totalSize);
+
+			this._compressor.Compress(this._pageSource, 0, decompressedSize, stream);
 		}
 		else
 		{
@@ -108,7 +126,19 @@ internal class DwgFileHeaderWriterAC18 : DwgFileHeaderWriterBase<DwgFileHeaderAC
 
 	protected virtual void craeteLocalSection(DwgSectionDescriptor descriptor, byte[] buffer, int decompressedSize, ulong offset, int totalSize, bool isCompressed)
 	{
-		MemoryStream descriptorStream = this.applyCompression(buffer, decompressedSize, offset, totalSize, isCompressed);
+		this.createLocalSection(descriptor, buffer, offset, decompressedSize, offset, totalSize, isCompressed);
+	}
+
+	/// <param name="descriptor"></param>
+	/// <param name="buffer"></param>
+	/// <param name="bufferOffset">Place of the page in the buffer.</param>
+	/// <param name="decompressedSize"></param>
+	/// <param name="offset">Place of the page in the section.</param>
+	/// <param name="totalSize"></param>
+	/// <param name="isCompressed"></param>
+	private void createLocalSection(DwgSectionDescriptor descriptor, byte[] buffer, ulong bufferOffset, int decompressedSize, ulong offset, int totalSize, bool isCompressed)
+	{
+		MemoryStream descriptorStream = this.applyCompression(buffer, decompressedSize, bufferOffset, totalSize, isCompressed);
 
 		this.writeMagicNumber();
 
@@ -495,5 +525,130 @@ internal class DwgFileHeaderWriterAC18 : DwgFileHeaderWriterBase<DwgFileHeaderAC
 		this.FileHeader.LastSectionAddr = (ulong)(last.Seeker + size - 256);
 		this.FileHeader.SectionAmount = (uint)(this._localSectionsMaps.Count - 1);
 		this.FileHeader.PageMapAddress = (ulong)section.Seeker;
+	}
+
+	/// <summary>
+	/// A section written page by page: each page goes to the file when it is full, as
+	/// <see cref="AddSection"/> writes the pages of a section held in memory.
+	/// </summary>
+	private sealed class SectionStream : Stream
+	{
+		public override bool CanRead => false;
+
+		public override bool CanSeek => false;
+
+		public override bool CanWrite => true;
+
+		public override long Length => this._length;
+
+		public override long Position
+		{
+			get => this._length;
+			set => throw new NotSupportedException();
+		}
+
+		private readonly DwgSectionDescriptor _descriptor;
+
+		private readonly bool _isCompressed;
+
+		private readonly byte[] _page;
+
+		private readonly DwgFileHeaderWriterAC18 _writer;
+
+		private bool _closed;
+
+		private int _filled;
+
+		private long _length;
+
+		public SectionStream(DwgFileHeaderWriterAC18 writer, DwgSectionDescriptor descriptor, bool isCompressed)
+		{
+			this._writer = writer;
+			this._descriptor = descriptor;
+			this._isCompressed = isCompressed;
+			this._page = new byte[(int)descriptor.DecompressedSize];
+		}
+
+		public override void Flush()
+		{
+		}
+
+		public override int Read(byte[] buffer, int offset, int count)
+		{
+			throw new NotSupportedException();
+		}
+
+		public override long Seek(long offset, SeekOrigin origin)
+		{
+			throw new NotSupportedException();
+		}
+
+		public override void SetLength(long value)
+		{
+			throw new NotSupportedException();
+		}
+
+		public override void Write(byte[] buffer, int offset, int count)
+		{
+			this.Write(new ReadOnlySpan<byte>(buffer, offset, count));
+		}
+
+		public override void Write(ReadOnlySpan<byte> buffer)
+		{
+			while (buffer.Length > 0)
+			{
+				int n = Math.Min(buffer.Length, this._page.Length - this._filled);
+				buffer.Slice(0, n).CopyTo(this._page.AsSpan(this._filled));
+				buffer = buffer.Slice(n);
+				this._filled += n;
+				this._length += n;
+
+				if (this._filled == this._page.Length)
+				{
+					this.writePage();
+				}
+			}
+		}
+
+		public override void WriteByte(byte value)
+		{
+			this._page[this._filled++] = value;
+			this._length++;
+
+			if (this._filled == this._page.Length)
+			{
+				this.writePage();
+			}
+		}
+
+		protected override void Dispose(bool disposing)
+		{
+			if (disposing && !this._closed)
+			{
+				this._closed = true;
+				this._descriptor.CompressedSize = (ulong)this._length;
+
+				//The rest of the section, left out when it holds only zeros
+				if (this._filled > 0 && !this._writer.checkEmptyBytes(this._page, 0, (ulong)this._filled))
+				{
+					this.writePage();
+				}
+			}
+
+			base.Dispose(disposing);
+		}
+
+		private void writePage()
+		{
+			this._writer.createLocalSection(
+				this._descriptor,
+				this._page,
+				0,
+				this._page.Length,
+				(ulong)(this._length - this._filled),
+				this._filled,
+				this._isCompressed);
+			this._filled = 0;
+		}
 	}
 }

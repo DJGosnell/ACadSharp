@@ -3,6 +3,7 @@ using CSMath;
 using CSUtilities.Converters;
 using CSUtilities.IO;
 using System;
+using System.Buffers.Binary;
 using System.IO;
 using System.Text;
 
@@ -233,19 +234,19 @@ internal abstract class DwgStreamWriterBase : StreamIO, IDwgStreamWriter
 		{
 			if (pos >= 0x40000000)
 			{
-				this.WriteBytes(LittleEndianConverter.Instance.GetBytes((ushort)((pos >> 30) & 0xFFFF)));
-				this.WriteBytes(LittleEndianConverter.Instance.GetBytes((ushort)(((pos >> 15) & 0x7FFF) | 0x8000)));
+				this.WriteRawShort((ushort)((pos >> 30) & 0xFFFF));
+				this.WriteRawShort((ushort)(((pos >> 15) & 0x7FFF) | 0x8000));
 			}
 			else
 			{
-				this.WriteBytes(LittleEndianConverter.Instance.GetBytes((ushort)((pos >> 15) & 0xFFFF)));
+				this.WriteRawShort((ushort)((pos >> 15) & 0xFFFF));
 			}
 
-			this.WriteBytes(LittleEndianConverter.Instance.GetBytes((ushort)((pos & 0x7FFF) | 0x8000)));
+			this.WriteRawShort((ushort)((pos & 0x7FFF) | 0x8000));
 		}
 		else
 		{
-			this.WriteBytes(LittleEndianConverter.Instance.GetBytes((ushort)pos));
+			this.WriteRawShort((ushort)pos);
 		}
 	}
 
@@ -369,7 +370,7 @@ internal abstract class DwgStreamWriterBase : StreamIO, IDwgStreamWriter
 		}
 
 		this.Write2Bits(0);
-		this.WriteBytes(LittleEndianConverter.Instance.GetBytes(value));
+		this.WriteRawDouble(value);
 	}
 
 	public void WriteBitDoubleWithDefault(double def, double value)
@@ -381,8 +382,10 @@ internal abstract class DwgStreamWriterBase : StreamIO, IDwgStreamWriter
 			return;
 		}
 
-		byte[] defBytes = LittleEndianConverter.Instance.GetBytes(def);
-		byte[] valueBytes = LittleEndianConverter.Instance.GetBytes(value);
+		Span<byte> defBytes = stackalloc byte[8];
+		Span<byte> valueBytes = stackalloc byte[8];
+		BinaryPrimitives.WriteDoubleLittleEndian(defBytes, def);
+		BinaryPrimitives.WriteDoubleLittleEndian(valueBytes, value);
 
 		//Compare the 2 sets of bytes by it's simetry
 		int first = 0;
@@ -398,7 +401,7 @@ internal abstract class DwgStreamWriterBase : StreamIO, IDwgStreamWriter
 			//01 4 bytes of data are present. The result is the default double, with the 4 data bytes patched in
 			//replacing the first 4 bytes of the default double(assuming little endian).
 			this.Write2Bits(1);
-			this.WriteBytes(defBytes, 0, 4);
+			this.writeBytes(defBytes.Slice(0, 4));
 		}
 		else if (first >= 2)
 		{
@@ -417,7 +420,7 @@ internal abstract class DwgStreamWriterBase : StreamIO, IDwgStreamWriter
 		{
 			//11 A full RD follows.
 			this.Write2Bits(3);
-			this.WriteBytes(defBytes);
+			this.writeBytes(defBytes);
 		}
 	}
 
@@ -589,7 +592,10 @@ internal abstract class DwgStreamWriterBase : StreamIO, IDwgStreamWriter
 
 	public void WriteInt(int value)
 	{
-		this.Write(value, LittleEndianConverter.Instance);
+		//Written to the stream as it is, without the bit shift
+		Span<byte> bytes = stackalloc byte[4];
+		BinaryPrimitives.WriteInt32LittleEndian(bytes, value);
+		this._stream.Write(bytes);
 	}
 
 	public virtual void WriteObjectType(short value)
@@ -604,22 +610,30 @@ internal abstract class DwgStreamWriterBase : StreamIO, IDwgStreamWriter
 
 	public void WriteRawDouble(double value)
 	{
-		this.WriteBytes(LittleEndianConverter.Instance.GetBytes(value));
+		Span<byte> bytes = stackalloc byte[8];
+		BinaryPrimitives.WriteDoubleLittleEndian(bytes, value);
+		this.writeBytes(bytes);
 	}
 
 	public void WriteRawLong(long value)
 	{
-		this.WriteBytes(LittleEndianConverter.Instance.GetBytes((int)value));
+		Span<byte> bytes = stackalloc byte[4];
+		BinaryPrimitives.WriteInt32LittleEndian(bytes, (int)value);
+		this.writeBytes(bytes);
 	}
 
 	public void WriteRawShort(short value)
 	{
-		this.WriteBytes(LittleEndianConverter.Instance.GetBytes(value));
+		Span<byte> bytes = stackalloc byte[2];
+		BinaryPrimitives.WriteInt16LittleEndian(bytes, value);
+		this.writeBytes(bytes);
 	}
 
 	public void WriteRawShort(ushort value)
 	{
-		this.WriteBytes(LittleEndianConverter.Instance.GetBytes(value));
+		Span<byte> bytes = stackalloc byte[2];
+		BinaryPrimitives.WriteUInt16LittleEndian(bytes, value);
+		this.writeBytes(bytes);
 	}
 
 	public void WriteShiftValue()
@@ -661,7 +675,9 @@ internal abstract class DwgStreamWriterBase : StreamIO, IDwgStreamWriter
 
 	public void WriteUInt(uint value)
 	{
-		this.WriteBytes(LittleEndianConverter.Instance.GetBytes(value));
+		Span<byte> bytes = stackalloc byte[4];
+		BinaryPrimitives.WriteUInt32LittleEndian(bytes, value);
+		this.writeBytes(bytes);
 	}
 
 	public virtual void WriteVariableText(string value)
@@ -681,6 +697,29 @@ internal abstract class DwgStreamWriterBase : StreamIO, IDwgStreamWriter
 	{
 		this.BitShift = 0;
 		this._lastByte = 0;
+	}
+
+	/// <summary>
+	/// <see cref="WriteBytes(byte[])"/> for bytes that are not in an array, so a fixed-size value needs no array.
+	/// </summary>
+	private void writeBytes(ReadOnlySpan<byte> bytes)
+	{
+		if (this.BitShift == 0)
+		{
+			for (int i = 0; i < bytes.Length; i++)
+			{
+				this.Stream.WriteByte(bytes[i]);
+			}
+			return;
+		}
+
+		int num = 8 - this.BitShift;
+		for (int i = 0; i < bytes.Length; i++)
+		{
+			byte b = bytes[i];
+			this.Stream.WriteByte((byte)(this._lastByte | (b >> this.BitShift)));
+			this._lastByte = (byte)(b << num);
+		}
 	}
 
 	private void write3Bits(byte value)

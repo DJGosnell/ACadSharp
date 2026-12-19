@@ -207,8 +207,13 @@ public class CadDocument : IHandledCadObject
 
 	internal ViewportEntityControl VEntityControl { get; set; }
 
+	/// <summary>
+	/// Number of objects with a handle in the document, the document itself counted.
+	/// </summary>
+	internal int ObjectCount { get { return this._cadObjects.Count; } }
+
 	//Contains all the objects in the document
-	private readonly Dictionary<ulong, IHandledCadObject> _cadObjects = new Dictionary<ulong, IHandledCadObject>();
+	private readonly CadObjectMap _cadObjects = new CadObjectMap();
 
 	private CadDictionary _rootDictionary = null;
 

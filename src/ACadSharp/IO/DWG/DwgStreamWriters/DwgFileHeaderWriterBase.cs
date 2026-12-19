@@ -38,6 +38,12 @@ internal abstract class DwgFileHeaderWriterBase<T> : IDwgFileHeaderWriter
 
 	public abstract void AddSection(string name, MemoryStream stream, bool isCompressed, int decompsize = 0x7400);
 
+	/// <inheritdoc/>
+	public virtual Stream OpenSection(string name, bool isCompressed, int decompsize = 0x7400)
+	{
+		return null;
+	}
+
 	public abstract void WriteFile();
 
 	protected void applyMagicSequence(MemoryStream stream)

@@ -23,7 +23,7 @@ public class DwgWriter : CadWriterBase<DwgWriterConfiguration>
 
 	private IDwgFileHeaderWriter _fileHeaderWriter;
 
-	private Dictionary<ulong, long> _handlesMap = new Dictionary<ulong, long>();
+	private DwgHandleMap _handlesMap = new DwgHandleMap();
 
 	/// <summary>
 	/// Initializes a new instance of the <see cref="DwgWriter"/> class.
@@ -240,7 +240,8 @@ public class DwgWriter : CadWriterBase<DwgWriterConfiguration>
 
 	private void writeHandles()
 	{
-		MemoryStream stream = new MemoryStream();
+		//A handle and its offset take 2 to 4 bytes in most drawings
+		MemoryStream stream = new MemoryStream((this._handlesMap.Count * 4) + 64);
 		DwgHandleWriter writer = new DwgHandleWriter(this._version, stream, this._handlesMap);
 		writer.Write(this._fileHeaderWriter.HandleSectionOffset);
 
@@ -259,7 +260,14 @@ public class DwgWriter : CadWriterBase<DwgWriterConfiguration>
 
 	private void writeObjects()
 	{
-		MemoryStream stream = new MemoryStream();
+		//A file header writer that takes the section while it is written does not need all of it in memory
+		MemoryStream memory = null;
+		Stream stream = this._fileHeaderWriter.OpenSection(DwgSectionDefinition.AcDbObjects, true);
+		if (stream == null)
+		{
+			stream = memory = new MemoryStream();
+		}
+
 		DwgObjectWriter writer = new DwgObjectWriter(
 			stream,
 			this._document,
@@ -273,7 +281,14 @@ public class DwgWriter : CadWriterBase<DwgWriterConfiguration>
 
 		this._handlesMap = writer.Map;
 
-		this._fileHeaderWriter.AddSection(DwgSectionDefinition.AcDbObjects, stream, true);
+		if (memory != null)
+		{
+			this._fileHeaderWriter.AddSection(DwgSectionDefinition.AcDbObjects, memory, true);
+		}
+		else
+		{
+			stream.Dispose();
+		}
 	}
 
 	private void writeObjFreeSpace()

@@ -20,7 +20,13 @@ public class DwgHandleWriterTests : DwgSectionWriterTestBase
 		MemoryStream stream = new MemoryStream();
 		var imap = this.generateMap();
 
-		DwgHandleWriter writer = new DwgHandleWriter(version, stream, imap);
+		DwgHandleMap handles = new DwgHandleMap();
+		foreach (KeyValuePair<ulong, long> item in imap)
+		{
+			handles.Add(item.Key, item.Value);
+		}
+
+		DwgHandleWriter writer = new DwgHandleWriter(version, stream, handles);
 		writer.Write();
 
 		IDwgStreamReader sreader = DwgStreamReaderBase.GetStreamHandler(version, stream, resetPositon: true);
@@ -34,6 +40,38 @@ public class DwgHandleWriterTests : DwgSectionWriterTestBase
 			Assert.True(imap.ContainsKey(item.Key));
 			Assert.Equal(item.Value, imap[item.Key]);
 			Assert.Equal(0, 0);
+		}
+
+		Assert.Equal(imap.Count, outmap.Count);
+	}
+
+	[Fact]
+	public void HandleAddedTwiceTest()
+	{
+		DwgHandleMap handles = new DwgHandleMap(2);
+		handles.Add(7, 10);
+		handles.Add(3, 20);
+		handles.Add(7, 30);
+
+		Assert.Equal(3, handles.Count);
+		Assert.Throws<System.ArgumentException>(() => handles.Sort());
+	}
+
+	[Fact]
+	public void HandlesSortedTest()
+	{
+		DwgHandleMap handles = new DwgHandleMap();
+		for (ulong handle = 1000; handle > 0; handle--)
+		{
+			handles.Add(handle, (long)handle * 3);
+		}
+
+		handles.Sort();
+
+		for (int i = 0; i < handles.Count; i++)
+		{
+			Assert.Equal((ulong)(i + 1), handles.GetHandle(i));
+			Assert.Equal((i + 1) * 3L, handles.GetOffset(i));
 		}
 	}
 

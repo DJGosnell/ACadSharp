@@ -68,7 +68,7 @@ public abstract class Entity : CadObject, IEntity
 				throw new ArgumentNullException(nameof(value));
 			}
 
-			this._layer = this.updateTableEntry(value, l => this._layer = l, this.Document?.Layers);
+			this._layer = this.updateTableEntry(value, _assignLayer, this.Document?.Layers);
 		}
 	}
 
@@ -92,7 +92,7 @@ public abstract class Entity : CadObject, IEntity
 				throw new ArgumentNullException(nameof(value));
 			}
 
-			this._lineType = this.updateTableEntry(value, l => this._lineType = l, this.Document?.LineTypes);
+			this._lineType = this.updateTableEntry(value, _assignLineType, this.Document?.LineTypes);
 		}
 	}
 
@@ -144,6 +144,21 @@ public abstract class Entity : CadObject, IEntity
 	/// <inheritdoc/>
 	[DxfCodeValue(440)]
 	public Transparency Transparency { get; set; } = Transparency.ByLayer;
+
+	/// <summary>
+	/// The latest reference this entity added to a layers table.
+	/// </summary>
+	internal ReferenceSlot LayerReference;
+
+	/// <summary>
+	/// The latest reference this entity added to a line types table.
+	/// </summary>
+	internal ReferenceSlot LineTypeReference;
+
+	//One delegate for every entity: a lambda over this would be a new delegate per entity and per assignment.
+	private static readonly Action<CadObject, Layer> _assignLayer = static (owner, layer) => ((Entity)owner)._layer = layer;
+
+	private static readonly Action<CadObject, LineType> _assignLineType = static (owner, lineType) => ((Entity)owner)._lineType = lineType;
 
 	private BookColor _bookColor = null;
 
@@ -207,6 +222,9 @@ public abstract class Entity : CadObject, IEntity
 	public override CadObject Clone()
 	{
 		Entity clone = (Entity)base.Clone();
+
+		clone.LayerReference = default;
+		clone.LineTypeReference = default;
 
 		clone._layer = this._layer?.CloneTyped();
 		clone._lineType = this._lineType?.CloneTyped();
@@ -320,11 +338,18 @@ public abstract class Entity : CadObject, IEntity
 	{
 		base.AssignDocument(doc);
 
-		this._bookColor = this.updateCollectionEntry(this._bookColor, c => this._bookColor = c, doc.Colors);
-		this._material = this.updateCollectionEntry(this._material, m => this._material = m, doc.Materials);
+		if (this._bookColor != null)
+		{
+			this._bookColor = this.updateCollectionEntry(this._bookColor, c => this._bookColor = c, doc.Colors);
+		}
 
-		this._layer = this.updateTableEntry(this._layer ?? Layer.Default, l => this._layer = l, doc.Layers);
-		this._lineType = this.updateTableEntry(this._lineType ?? LineType.ByLayer, l => this._lineType = l, doc.LineTypes);
+		if (this._material != null)
+		{
+			this._material = this.updateCollectionEntry(this._material, m => this._material = m, doc.Materials);
+		}
+
+		this._layer = this.updateTableEntry(this._layer ?? Layer.Default, _assignLayer, doc.Layers);
+		this._lineType = this.updateTableEntry(this._lineType ?? LineType.ByLayer, _assignLineType, doc.LineTypes);
 	}
 
 	internal override void UnassignDocument()

@@ -114,6 +114,32 @@ public abstract class CadObject : IHandledCadObject
 		}
 	}
 
+	/// <summary>
+	/// True when extended data is attached to this object. Does not create the dictionary.
+	/// </summary>
+	internal bool HasExtendedData
+	{
+		get { return this._extendedData != null && this._extendedData.Count > 0; }
+	}
+
+	/// <summary>
+	/// The reactors of this object, null when none was ever added. Does not create the list.
+	/// </summary>
+	internal List<CadObject> ReactorList
+	{
+		get { return this._reactors; }
+	}
+
+	/// <summary>
+	/// List that the next <see cref="IsValid(CadFileFormat, ACadVersion, out IList{string})"/> on this thread takes
+	/// for its errors, set by the overload that does not return them.
+	/// </summary>
+	[ThreadStatic]
+	private static List<string> _offeredErrors;
+
+	[ThreadStatic]
+	private static List<string> _spareErrors;
+
 	private ExtendedDataDictionary _extendedData = null;
 
 	private List<CadObject> _reactors = null;
@@ -149,7 +175,7 @@ public abstract class CadObject : IHandledCadObject
 	/// </summary>
 	public void CleanReactors()
 	{
-		if (this._reactors == null)
+		if (this._reactors == null || this._reactors.Count == 0)
 		{
 			return;
 		}
@@ -218,7 +244,21 @@ public abstract class CadObject : IHandledCadObject
 	/// <returns>True if the object is valid; otherwise, false.</returns>
 	public bool IsValid(CadFileFormat format, ACadVersion version)
 	{
-		return this.IsValid(format, version, out _);
+		//The errors are not returned: the list is taken again for the next call instead of a new one per object.
+		List<string> errors = _spareErrors ?? new List<string>();
+		_spareErrors = null;
+		errors.Clear();
+		_offeredErrors = errors;
+		try
+		{
+			return this.IsValid(format, version, out _);
+		}
+		finally
+		{
+			_offeredErrors = null;
+			errors.Clear();
+			_spareErrors = errors;
+		}
 	}
 
 	/// <summary>
@@ -231,7 +271,16 @@ public abstract class CadObject : IHandledCadObject
 	public virtual bool IsValid(CadFileFormat format, ACadVersion version, out IList<string> errors)
 	{
 		bool result = true;
-		errors = new List<string>();
+		List<string> offered = _offeredErrors;
+		if (offered != null)
+		{
+			_offeredErrors = null;
+			errors = offered;
+		}
+		else
+		{
+			errors = new List<string>();
+		}
 
 		if (this.Document != null && this.Owner == null)
 		{
@@ -276,7 +325,7 @@ public abstract class CadObject : IHandledCadObject
 			doc.RegisterCollection(this.XDictionary);
 		}
 
-		if (this.ExtendedData.Any())
+		if (this.HasExtendedData)
 		{
 			//Reset existing collection
 			var entries = this.ExtendedData.ToArray();
@@ -299,7 +348,7 @@ public abstract class CadObject : IHandledCadObject
 		this.Handle = 0;
 		this.Document = null;
 
-		if (this.ExtendedData.Any())
+		if (this.HasExtendedData)
 		{
 			//Reset existing collection
 			var entries = this.ExtendedData.ToArray();
@@ -323,6 +372,17 @@ public abstract class CadObject : IHandledCadObject
 		}
 
 		return collection.UpdateReference(this, entry, assignValue);
+	}
+
+	private protected T updateTableEntry<T>(T entry, Action<CadObject, T> assignValue, Table<T> table)
+		where T : TableEntry
+	{
+		if (table == null || entry == null)
+		{
+			return entry;
+		}
+
+		return table.UpdateReference(this, entry, assignValue);
 	}
 
 	protected T updateTableEntry<T>(T entry, Action<T> assignValue, Table<T> table)

@@ -1,6 +1,4 @@
-﻿using System.Collections.Generic;
-using System.IO;
-using System.Linq;
+﻿using System.IO;
 
 namespace ACadSharp.IO.DWG
 {
@@ -13,27 +11,18 @@ namespace ACadSharp.IO.DWG
 
 		private MemoryStream _stream;
 
-		private Dictionary<ulong, long> _handleMap;
+		private DwgHandleMap _handleMap;
 
 		/// <param name="version"></param>
 		/// <param name="stream"></param>
 		/// <param name="map"></param>
-		public DwgHandleWriter(ACadVersion version, MemoryStream stream, Dictionary<ulong, long> map) : base(version)
+		public DwgHandleWriter(ACadVersion version, MemoryStream stream, DwgHandleMap map) : base(version)
 		{
 			this._stream = stream;
 
-#if NET48_OR_GREATER
-			this._handleMap = new Dictionary<ulong, long>();
-
-			foreach (var item in map.OrderBy(o => o.Key))
-			{
-				this._handleMap.Add(item.Key, item.Value);
-			}
-#elif NETSTANDARD2_0
-			this._handleMap = new Dictionary<ulong, long>(map.OrderBy(o => o.Key).ToDictionary(x => x.Key, x => x.Value));
-#else
-			this._handleMap = new Dictionary<ulong, long>(map.OrderBy(o => o.Key));
-#endif
+			//The handles are written in ascending order
+			this._handleMap = map;
+			this._handleMap.Sort();
 		}
 
 		/// <param name="sectionOffset">For R18 the offset is relative, for earlier is absolute</param>
@@ -50,10 +39,11 @@ namespace ACadSharp.IO.DWG
 			this._stream.WriteByte(0);
 			this._stream.WriteByte(0);
 
-			foreach (var pair in this._handleMap)
+			for (int index = 0; index < this._handleMap.Count; index++)
 			{
-				ulong handleOff = pair.Key - offset;
-				long lastLoc = (long)pair.Value + sectionOffset;
+				ulong handle = this._handleMap.GetHandle(index);
+				ulong handleOff = handle - offset;
+				long lastLoc = this._handleMap.GetOffset(index) + sectionOffset;
 				long locDiff = lastLoc - initialLoc;
 
 				int offsetSize = modularShortToValue(handleOff, array);
@@ -69,7 +59,7 @@ namespace ACadSharp.IO.DWG
 					this._stream.WriteByte(0);
 					offset = 0uL;
 					initialLoc = 0L;
-					handleOff = pair.Key - offset;
+					handleOff = handle - offset;
 
 					if (handleOff == 0)
 					{
@@ -83,7 +73,7 @@ namespace ACadSharp.IO.DWG
 
 				this._stream.Write(array, 0, offsetSize);
 				this._stream.Write(array2, 0, locSize);
-				offset = pair.Key;
+				offset = handle;
 				initialLoc = lastLoc;
 			}
 

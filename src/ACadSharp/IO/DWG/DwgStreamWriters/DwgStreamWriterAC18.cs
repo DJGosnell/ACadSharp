@@ -81,8 +81,8 @@ internal class DwgStreamWriterAC18 : DwgStreamWriterAC15
 
 		if (color.IsTrueColor)
 		{
-			byte[] arr = new byte[] { color.B, color.G, color.R, 0b11000010 };
-			uint rgb = LittleEndianConverter.Instance.ToUInt32(arr);
+			//The bytes B, G, R and 0b11000010 read as a little endian value
+			uint rgb = (uint)(color.B | (color.G << 8) | (color.R << 16)) | 0xC2000000u;
 			base.WriteBitLong((int)rgb);
 		}
 
@@ -139,8 +139,8 @@ internal class DwgStreamWriterAC18 : DwgStreamWriterAC15
 		//group code 420 and the book color from 430.
 		if (color.IsTrueColor && !isBookColor)
 		{
-			byte[] arr = new byte[] { color.B, color.G, color.R, 0b11000010 };
-			uint rgb = LittleEndianConverter.Instance.ToUInt32(arr);
+			//The bytes B, G, R and 0b11000010 read as a little endian value
+			uint rgb = (uint)(color.B | (color.G << 8) | (color.R << 16)) | 0xC2000000u;
 			base.WriteBitLong((int)rgb);
 		}
 
