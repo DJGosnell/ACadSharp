@@ -208,6 +208,30 @@ public static class DxfSubclassMarker
 
 	public const string MTextAttributeObjectContextData = "AcDbMTextAttributeObjectContextData";
 
+	public const string MTextObjectContextData = "AcDbMTextObjectContextData";
+
+	public const string TextObjectContextData = "AcDbTextObjectContextData";
+
+	public const string LeaderObjectContextData = "AcDbLeaderObjectContextData";
+
+	public const string DimensionObjectContextData = "AcDbDimensionObjectContextData";
+
+	public const string AlignedDimensionObjectContextData = "AcDbAlignedDimensionObjectContextData";
+
+	public const string AngularDimensionObjectContextData = "AcDbAngularDimensionObjectContextData";
+
+	public const string DiametricDimensionObjectContextData = "AcDbDiametricDimensionObjectContextData";
+
+	public const string OrdinateDimensionObjectContextData = "AcDbOrdinateDimensionObjectContextData";
+
+	public const string RadialDimensionObjectContextData = "AcDbRadialDimensionObjectContextData";
+
+	public const string RadialDimensionLargeObjectContextData = "AcDbRadialDimensionLargeObjectContextData";
+
+	public const string HatchScaleContextData = "AcDbHatchScaleContextData";
+
+	public const string HatchViewContextData = "AcDbHatchViewContextData";
+
 	public const string MultiLeader = "AcDbMLeader";
 
 	public const string MultiLeaderObjectContextData = "AcDbMLeaderObjectContextData";

@@ -6048,6 +6048,39 @@ namespace ACadSharp.IO.DWG
 				case DxfFileToken.MTextAttributeObjectContextData:
 					template = this.readMTextAttributeObjectContextData();
 					break;
+				case DxfFileToken.MTextObjectContextData:
+					template = this.readMTextObjectContextData();
+					break;
+				case DxfFileToken.TextObjectContextData:
+					template = this.readTextObjectContextData();
+					break;
+				case DxfFileToken.LeaderObjectContextData:
+					template = this.readLeaderObjectContextData();
+					break;
+				case DxfFileToken.AlignedDimensionObjectContextData:
+					template = this.readAlignedDimensionObjectContextData();
+					break;
+				case DxfFileToken.AngularDimensionObjectContextData:
+					template = this.readAngularDimensionObjectContextData();
+					break;
+				case DxfFileToken.DiametricDimensionObjectContextData:
+					template = this.readDiametricDimensionObjectContextData();
+					break;
+				case DxfFileToken.OrdinateDimensionObjectContextData:
+					template = this.readOrdinateDimensionObjectContextData();
+					break;
+				case DxfFileToken.RadialDimensionObjectContextData:
+					template = this.readRadialDimensionObjectContextData();
+					break;
+				case DxfFileToken.RadialDimensionLargeObjectContextData:
+					template = this.readRadialDimensionLargeObjectContextData();
+					break;
+				case DxfFileToken.HatchScaleContextData:
+					template = this.readHatchContextData(new HatchScaleContextData());
+					break;
+				case DxfFileToken.HatchViewContextData:
+					template = this.readHatchContextData(new HatchViewContextData());
+					break;
 				case DxfFileToken.ObjectFieldList:
 					template = this.readFieldList();
 					break;

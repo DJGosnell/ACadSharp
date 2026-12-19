@@ -761,6 +761,12 @@ internal class DxfObjectsSectionWriter : DxfSectionWriterBase
 			case MultiLeaderObjectContextData:
 			case VisualStyle:
 			case ProxyObject:
+			case TextObjectContextData:
+			case MTextObjectContextData:
+			case LeaderObjectContextData:
+			case DimensionObjectContextData:
+			case HatchScaleContextData:
+			case HatchViewContextData:
 				this.notify($"Object not implemented : {co.GetType().FullName}", NotificationType.NotImplemented);
 				return false;
 			default:

@@ -182,6 +182,28 @@ public static class DxfFileToken
 
 	public const string MTextAttributeObjectContextData = "ACDB_MTEXTATTRIBUTEOBJECTCONTEXTDATA_CLASS";
 
+	public const string MTextObjectContextData = "ACDB_MTEXTOBJECTCONTEXTDATA_CLASS";
+
+	public const string TextObjectContextData = "ACDB_TEXTOBJECTCONTEXTDATA_CLASS";
+
+	public const string LeaderObjectContextData = "ACDB_LEADEROBJECTCONTEXTDATA_CLASS";
+
+	public const string AlignedDimensionObjectContextData = "ACDB_ALDIMOBJECTCONTEXTDATA_CLASS";
+
+	public const string AngularDimensionObjectContextData = "ACDB_ANGDIMOBJECTCONTEXTDATA_CLASS";
+
+	public const string DiametricDimensionObjectContextData = "ACDB_DMDIMOBJECTCONTEXTDATA_CLASS";
+
+	public const string OrdinateDimensionObjectContextData = "ACDB_ORDDIMOBJECTCONTEXTDATA_CLASS";
+
+	public const string RadialDimensionObjectContextData = "ACDB_RADIMOBJECTCONTEXTDATA_CLASS";
+
+	public const string RadialDimensionLargeObjectContextData = "ACDB_RADIMLGOBJECTCONTEXTDATA_CLASS";
+
+	public const string HatchScaleContextData = "ACDB_HATCHSCALECONTEXTDATA_CLASS";
+
+	public const string HatchViewContextData = "ACDB_HATCHVIEWCONTEXTDATA_CLASS";
+
 	public const string ObjectAecCleanupGroupDef = "AEC_CLEANUP_GROUP_DEF";
 
 	public const string ObjectAecWallStyle = "AEC_WALL_STYLE";

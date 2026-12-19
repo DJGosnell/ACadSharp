@@ -70,6 +70,13 @@ internal partial class DwgObjectWriter : DwgSectionIO
 			case DimensionAssociation:
 			case UnknownNonGraphicalObject:
 			case ProxyObject:
+			//Annotation scale context data that is read only: writing it is not implemented.
+			case TextObjectContextData:
+			case MTextObjectContextData:
+			case LeaderObjectContextData:
+			case DimensionObjectContextData:
+			case HatchScaleContextData:
+			case HatchViewContextData:
 				return true;
 		}
 

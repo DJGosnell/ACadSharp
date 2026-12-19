@@ -1,4 +1,5 @@
-﻿using ACadSharp.IO.Templates;
+﻿using ACadSharp.Entities;
+using ACadSharp.IO.Templates;
 using ACadSharp.Objects;
 using ACadSharp.Objects.Evaluations;
 using System;
@@ -1077,6 +1078,223 @@ internal partial class DwgObjectReader : DwgSectionIO
 		//this.readAnnotScaleObjectContextData(template);
 
 		return null;
+	}
+
+	private CadTemplate readAlignedDimensionObjectContextData()
+	{
+		AlignedDimensionObjectContextData contextData = new();
+		CadDimensionObjectContextDataTemplate template = this.readDimensionObjectContextData(contextData);
+
+		//3BD	11	Dimension line point
+		contextData.DimensionLinePoint = this._mergedReaders.Read3BitDouble();
+
+		return template;
+	}
+
+	private CadTemplate readAngularDimensionObjectContextData()
+	{
+		AngularDimensionObjectContextData contextData = new();
+		CadDimensionObjectContextDataTemplate template = this.readDimensionObjectContextData(contextData);
+
+		//3BD	11	Arc point
+		contextData.ArcPoint = this._mergedReaders.Read3BitDouble();
+
+		return template;
+	}
+
+	private CadTemplate readDiametricDimensionObjectContextData()
+	{
+		DiametricDimensionObjectContextData contextData = new();
+		CadDimensionObjectContextDataTemplate template = this.readDimensionObjectContextData(contextData);
+
+		//3BD	11	First arc point
+		contextData.FirstArcPoint = this._mergedReaders.Read3BitDouble();
+		//3BD	12	Definition point
+		contextData.DefinitionPoint = this._mergedReaders.Read3BitDouble();
+
+		return template;
+	}
+
+	private CadDimensionObjectContextDataTemplate readDimensionObjectContextData(DimensionObjectContextData contextData)
+	{
+		CadDimensionObjectContextDataTemplate template = new CadDimensionObjectContextDataTemplate(contextData);
+
+		this.readAnnotScaleObjectContextData(template);
+
+		//2RD	10	Text location
+		contextData.TextLocation = this._mergedReaders.Read2RawDouble();
+		//B	294	Default text location
+		contextData.IsDefaultTextLocation = this._mergedReaders.ReadBit();
+		//BD	140	Text rotation
+		contextData.TextRotation = this._mergedReaders.ReadBitDouble();
+		//H	2	Block of this scale (hard pointer)
+		template.BlockHandle = this.handleReference();
+		//B	293	Unknown
+		contextData.Value293 = this._mergedReaders.ReadBit();
+		//B	298	DIMTOFL
+		contextData.TextOutsideLine = this._mergedReaders.ReadBit();
+		//B	291	DIMOSXD
+		contextData.SuppressOutsideExtension = this._mergedReaders.ReadBit();
+		//B	70	DIMATFIT
+		contextData.TextArrowFit = this._mergedReaders.ReadBit();
+		//B	292	DIMTIX
+		contextData.TextInside = this._mergedReaders.ReadBit();
+		//B	71	DIMTMOVE
+		contextData.TextMovement = this._mergedReaders.ReadBit();
+		//RC	280	Override code
+		contextData.OverrideCode = this._mergedReaders.ReadByte();
+		//B	295	Has second arrow
+		contextData.HasSecondArrow = this._mergedReaders.ReadBit();
+		//B	296	Flip second arrow
+		contextData.FlipSecondArrow = this._mergedReaders.ReadBit();
+		//B	297	Flip first arrow
+		contextData.FlipFirstArrow = this._mergedReaders.ReadBit();
+
+		return template;
+	}
+
+	private CadTemplate readHatchContextData(AnnotScaleObjectContextData contextData)
+	{
+		CadAnnotScaleObjectContextDataTemplate template = new CadAnnotScaleObjectContextDataTemplate(contextData);
+
+		//Only the common data and the scale: the layout of the hatch data that follows is not known.
+		this.readAnnotScaleObjectContextData(template);
+
+		return template;
+	}
+
+	private CadTemplate readLeaderObjectContextData()
+	{
+		LeaderObjectContextData contextData = new();
+		CadAnnotScaleObjectContextDataTemplate template = new CadAnnotScaleObjectContextDataTemplate(contextData);
+
+		this.readAnnotScaleObjectContextData(template);
+
+		//BL	70	Number of points
+		int count = this._mergedReaders.ReadBitLong();
+		for (int i = 0; i < count; i++)
+		{
+			//3BD	10	Point
+			contextData.Vertices.Add(this._mergedReaders.Read3BitDouble());
+		}
+
+		//3BD	11	Horizontal direction
+		contextData.HorizontalDirection = this._mergedReaders.Read3BitDouble();
+		//B	290	Hookline on x direction
+		contextData.HookLineOnXDirection = this._mergedReaders.ReadBit();
+		//3BD	12	Annotation offset
+		contextData.AnnotationOffset = this._mergedReaders.Read3BitDouble();
+		//3BD	13	End point projection
+		contextData.EndPointProjection = this._mergedReaders.Read3BitDouble();
+
+		return template;
+	}
+
+	private CadTemplate readMTextObjectContextData()
+	{
+		MTextObjectContextData contextData = new();
+		CadAnnotScaleObjectContextDataTemplate template = new CadAnnotScaleObjectContextDataTemplate(contextData);
+
+		this.readAnnotScaleObjectContextData(template);
+
+		//BL	70	Attachment point
+		contextData.AttachmentPoint = (AttachmentPointType)this._mergedReaders.ReadBitLong();
+		//3BD	10	X axis direction
+		contextData.Direction = this._mergedReaders.Read3BitDouble();
+		//3BD	11	Insertion point
+		contextData.InsertPoint = this._mergedReaders.Read3BitDouble();
+		//BD	40	Rectangle width
+		contextData.RectangleWidth = this._mergedReaders.ReadBitDouble();
+		//BD	41	Rectangle height
+		contextData.RectangleHeight = this._mergedReaders.ReadBitDouble();
+		//BD	42	Extents width
+		contextData.ExtentsWidth = this._mergedReaders.ReadBitDouble();
+		//BD	43	Extents height
+		contextData.ExtentsHeight = this._mergedReaders.ReadBitDouble();
+		//BL	71	Column type
+		contextData.ColumnType = (ColumnType)this._mergedReaders.ReadBitLong();
+		if (contextData.ColumnType != ColumnType.NoColumns)
+		{
+			//BL	72	Number of columns
+			contextData.ColumnCount = this._mergedReaders.ReadBitLong();
+			//BD	44	Column width
+			contextData.ColumnWidth = this._mergedReaders.ReadBitDouble();
+			//BD	45	Gutter
+			contextData.ColumnGutter = this._mergedReaders.ReadBitDouble();
+			//B	73	Auto height
+			contextData.ColumnAutoHeight = this._mergedReaders.ReadBit();
+			//B	74	Flow reversed
+			contextData.ColumnFlowReversed = this._mergedReaders.ReadBit();
+
+			if (!contextData.ColumnAutoHeight && contextData.ColumnType == ColumnType.DynamicColumns)
+			{
+				for (int i = 0; i < contextData.ColumnCount; i++)
+				{
+					//BD	46	Column height
+					contextData.ColumnHeights.Add(this._mergedReaders.ReadBitDouble());
+				}
+			}
+		}
+
+		return template;
+	}
+
+	private CadTemplate readOrdinateDimensionObjectContextData()
+	{
+		OrdinateDimensionObjectContextData contextData = new();
+		CadDimensionObjectContextDataTemplate template = this.readDimensionObjectContextData(contextData);
+
+		//3BD	11	Feature location
+		contextData.FeatureLocation = this._mergedReaders.Read3BitDouble();
+		//3BD	12	Leader end point
+		contextData.LeaderEndpoint = this._mergedReaders.Read3BitDouble();
+
+		return template;
+	}
+
+	private CadTemplate readRadialDimensionLargeObjectContextData()
+	{
+		RadialDimensionLargeObjectContextData contextData = new();
+		CadDimensionObjectContextDataTemplate template = this.readDimensionObjectContextData(contextData);
+
+		//3BD	11	First arc point
+		contextData.FirstArcPoint = this._mergedReaders.Read3BitDouble();
+		//3BD	12	Override center
+		contextData.OverrideCenter = this._mergedReaders.Read3BitDouble();
+		//3BD	13	Jog point
+		contextData.JogPoint = this._mergedReaders.Read3BitDouble();
+
+		return template;
+	}
+
+	private CadTemplate readRadialDimensionObjectContextData()
+	{
+		RadialDimensionObjectContextData contextData = new();
+		CadDimensionObjectContextDataTemplate template = this.readDimensionObjectContextData(contextData);
+
+		//3BD	11	First arc point
+		contextData.FirstArcPoint = this._mergedReaders.Read3BitDouble();
+
+		return template;
+	}
+
+	private CadTemplate readTextObjectContextData()
+	{
+		TextObjectContextData contextData = new();
+		CadAnnotScaleObjectContextDataTemplate template = new CadAnnotScaleObjectContextDataTemplate(contextData);
+
+		this.readAnnotScaleObjectContextData(template);
+
+		//BS	70	Horizontal alignment
+		contextData.HorizontalAlignment = (TextHorizontalAlignment)this._mergedReaders.ReadBitShort();
+		//BD	50	Rotation
+		contextData.Rotation = this._mergedReaders.ReadBitDouble();
+		//2RD	10	Insertion point
+		contextData.InsertPoint = this._mergedReaders.Read2RawDouble();
+		//2RD	11	Alignment point
+		contextData.AlignmentPoint = this._mergedReaders.Read2RawDouble();
+
+		return template;
 	}
 
 	private void readObjectContextData(CadTemplate template)
