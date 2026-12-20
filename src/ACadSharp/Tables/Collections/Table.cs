@@ -184,7 +184,7 @@ public abstract class Table<T> : CadObject, ITable, ICadCollection<T>, IObservab
 		this._referenceHandler.RemoveReference(name, owner);
 	}
 
-	internal T UpdateReference(CadObject owner, T entry, Action<T> assignValue)
+	internal T UpdateReference(CadObject owner, T entry, Action<T> assignValue, T previous = null)
 	{
 		if (owner == null)
 		{
@@ -207,6 +207,12 @@ public abstract class Table<T> : CadObject, ITable, ICadCollection<T>, IObservab
 		}
 
 		var existing = this.TryAdd(entry);
+
+		//The reference of the owner is held under the name of the entry it had before
+		if (previous != null)
+		{
+			this.RemoveReference(previous.Name, owner);
+		}
 
 		this.RemoveReference(existing.Name, owner);
 		this._referenceHandler.AddReference(existing.Name, owner, assignValue);
@@ -219,7 +225,11 @@ public abstract class Table<T> : CadObject, ITable, ICadCollection<T>, IObservab
 	/// <see cref="UpdateReference(CadObject, T, Action{T})"/> with an assignment that receives the owner, so the caller
 	/// passes one delegate for every owner.
 	/// </summary>
-	internal T UpdateReference(CadObject owner, T entry, Action<CadObject, T> assignValue)
+	/// <param name="owner">Object that holds the reference.</param>
+	/// <param name="entry">Entry the owner refers to.</param>
+	/// <param name="assignValue">Assignment called with the default entry when the entry is removed.</param>
+	/// <param name="previous">Entry the owner referred to before, whose reference is removed.</param>
+	internal T UpdateReference(CadObject owner, T entry, Action<CadObject, T> assignValue, T previous = null)
 	{
 		if (owner == null)
 		{
@@ -242,6 +252,12 @@ public abstract class Table<T> : CadObject, ITable, ICadCollection<T>, IObservab
 		}
 
 		var existing = this.TryAdd(entry);
+
+		//The reference of the owner is held under the name of the entry it had before
+		if (previous != null)
+		{
+			this.RemoveReference(previous.Name, owner);
+		}
 
 		this.RemoveReference(existing.Name, owner);
 		this._referenceHandler.AddReference(existing.Name, owner, assignValue);

@@ -374,7 +374,7 @@ public abstract class CadObject : IHandledCadObject
 		return collection.UpdateReference(this, entry, assignValue);
 	}
 
-	private protected T updateTableEntry<T>(T entry, Action<CadObject, T> assignValue, Table<T> table)
+	private protected T updateTableEntry<T>(T entry, Action<CadObject, T> assignValue, Table<T> table, T previous = null)
 		where T : TableEntry
 	{
 		if (table == null || entry == null)
@@ -382,7 +382,7 @@ public abstract class CadObject : IHandledCadObject
 			return entry;
 		}
 
-		return table.UpdateReference(this, entry, assignValue);
+		return table.UpdateReference(this, entry, assignValue, previous);
 	}
 
 	protected T updateTableEntry<T>(T entry, Action<T> assignValue, Table<T> table)

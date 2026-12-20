@@ -90,6 +90,36 @@ public class TableReferencesTests
 	}
 
 	[Fact]
+	public void RemoveEntryKeepsReferencesMovedToAnotherEntryTest()
+	{
+		CadDocument doc = new CadDocument();
+		Layer from = new Layer("from");
+		Layer to = new Layer("to");
+		doc.Layers.Add(from);
+		doc.Layers.Add(to);
+		LineType fromType = new LineType("from");
+		LineType toType = new LineType("to");
+		doc.LineTypes.Add(fromType);
+		doc.LineTypes.Add(toType);
+
+		Line line = new Line { Layer = from, LineType = fromType };
+		doc.Entities.Add(line);
+		line.Layer = to;
+		line.LineType = toType;
+
+		Assert.Empty(doc.Layers.GetReferences("from"));
+		Assert.Empty(doc.LineTypes.GetReferences("from"));
+
+		doc.Layers.Remove("from");
+		doc.LineTypes.Remove("from");
+
+		Assert.Same(to, line.Layer);
+		Assert.Same(toType, line.LineType);
+		Assert.Contains(line, doc.Layers.GetReferences("to"));
+		Assert.Contains(line, doc.LineTypes.GetReferences("to"));
+	}
+
+	[Fact]
 	public void RenameKeepsReferencesAndRemovalTest()
 	{
 		CadDocument doc = new CadDocument();

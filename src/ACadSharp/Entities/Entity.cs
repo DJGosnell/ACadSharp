@@ -68,7 +68,7 @@ public abstract class Entity : CadObject, IEntity
 				throw new ArgumentNullException(nameof(value));
 			}
 
-			this._layer = this.updateTableEntry(value, _assignLayer, this.Document?.Layers);
+			this._layer = this.updateTableEntry(value, _assignLayer, this.Document?.Layers, this._layer);
 		}
 	}
 
@@ -92,7 +92,7 @@ public abstract class Entity : CadObject, IEntity
 				throw new ArgumentNullException(nameof(value));
 			}
 
-			this._lineType = this.updateTableEntry(value, _assignLineType, this.Document?.LineTypes);
+			this._lineType = this.updateTableEntry(value, _assignLineType, this.Document?.LineTypes, this._lineType);
 		}
 	}
 
