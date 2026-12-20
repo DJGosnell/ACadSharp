@@ -5,6 +5,7 @@ using ACadSharp.IO.DWG.FileHeaders;
 using ACadSharp.Tables.Collections;
 using CSUtilities.IO;
 using CSUtilities.Text;
+using System;
 using System.Collections.Generic;
 using System.IO;
 
@@ -93,7 +94,40 @@ public class DwgWriter : CadWriterBase<DwgWriterConfiguration>
 	}
 
 	/// <inheritdoc/>
+	/// <remarks>
+	/// When the write throws, the output stream is cut back to where the write started, so it holds no part of the
+	/// file (the stream must support <see cref="Stream.SetLength"/>).
+	/// </remarks>
 	public override void Write()
+	{
+		long start = this._stream.Position;
+		try
+		{
+			this.writeFile();
+		}
+		catch
+		{
+			this.discardOutput(start);
+			throw;
+		}
+	}
+
+	private void discardOutput(long start)
+	{
+		try
+		{
+			this._stream.SetLength(start);
+			this._stream.Position = start;
+		}
+		catch (NotSupportedException)
+		{
+		}
+		catch (ObjectDisposedException)
+		{
+		}
+	}
+
+	private void writeFile()
 	{
 		base.Write();
 
@@ -288,6 +322,12 @@ public class DwgWriter : CadWriterBase<DwgWriterConfiguration>
 		else
 		{
 			stream.Dispose();
+		}
+
+		//An object written twice, or two objects with one handle: the handles section points to the first one
+		foreach (ulong handle in this._handlesMap.Sort())
+		{
+			this.triggerNotification($"More than one object was written with the handle {handle:X}; the file keeps the first one", NotificationType.Warning);
 		}
 	}
 

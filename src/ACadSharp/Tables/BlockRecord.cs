@@ -354,6 +354,7 @@ public class BlockRecord : TableEntry, IGeometricEntity
 		this.Entities = new CadObjectCollection<Entity>(this);
 
 		this.Entities.OnBeforeRemove += this.onEntitiesBeforeRemove;
+		this.Entities.OnRemove += this.onEntitiesRemove;
 	}
 
 	/// <summary>
@@ -388,6 +389,7 @@ public class BlockRecord : TableEntry, IGeometricEntity
 		this.BlockEntity = new Block(this);
 		this.BlockEnd = new BlockEnd(this);
 		this.Entities = new CadObjectCollection<Entity>(this);
+		this.Entities.OnRemove += this.onEntitiesRemove;
 	}
 
 	/// <inheritdoc/>
@@ -412,6 +414,7 @@ public class BlockRecord : TableEntry, IGeometricEntity
 		}
 
 		clone.Entities = new CadObjectCollection<Entity>(clone);
+		clone.Entities.OnRemove += clone.onEntitiesRemove;
 		foreach (var item in this.GetSortedEntities())
 		{
 			var e = (Entity)item.Clone();
@@ -716,6 +719,15 @@ public class BlockRecord : TableEntry, IGeometricEntity
 		if (e.Item is Viewport vp && vp.RepresentsPaper)
 		{
 			e.Cancel = true;
+		}
+	}
+
+	private void onEntitiesRemove(object sender, CollectionChangedEventArgs e)
+	{
+		//A layout does not keep a removed viewport as its last active viewport: the paper viewport takes its place
+		if (e.Item is Viewport vp && this.Layout != null && this.Layout.LastActiveViewport == vp)
+		{
+			this.Layout.LastActiveViewport = this.Layout.PaperViewport;
 		}
 	}
 }

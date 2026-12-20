@@ -76,7 +76,8 @@ public class Layout : PlotSettings, IDxfClassDefined
 	/// </summary>
 	/// <remarks>
 	/// A new paper space layout starts with its paper viewport (see <see cref="UpdatePaperViewport"/>), as AutoCAD
-	/// writes for a layout that was last used in paper space.
+	/// writes for a layout that was last used in paper space. When the viewport is removed from the layout, the paper
+	/// viewport takes its place.
 	/// </remarks>
 	[DxfCodeValue(DxfReferenceType.Handle, 331)]
 	public Viewport LastActiveViewport

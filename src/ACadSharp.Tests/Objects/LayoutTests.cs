@@ -122,6 +122,59 @@ public class LayoutTests : NonGraphicalObjectTests<Layout>
 	}
 
 	[Fact]
+	public void RemoveLastActiveViewportResetsItToThePaperViewport()
+	{
+		Layout layout = new Layout(_layoutName);
+		Viewport paper = layout.PaperViewport;
+		Viewport other = new Viewport();
+		layout.AddViewport(other);
+		layout.LastActiveViewport = other;
+
+		Assert.True(layout.AssociatedBlock.Entities.Remove(other));
+
+		Assert.Same(paper, layout.LastActiveViewport);
+	}
+
+	[Fact]
+	public void RemoveOtherViewportKeepsTheLastActiveViewport()
+	{
+		Layout layout = new Layout(_layoutName);
+		Viewport first = new Viewport();
+		Viewport second = new Viewport();
+		layout.AddViewport(first);
+		layout.AddViewport(second);
+		layout.LastActiveViewport = first;
+
+		layout.AssociatedBlock.Entities.Remove(second);
+
+		Assert.Same(first, layout.LastActiveViewport);
+	}
+
+	[Fact]
+	public void RemoveLastActiveViewportOfAReadLayoutWritesThePaperViewport()
+	{
+		CadDocument document = new CadDocument();
+		Layout layout = new Layout(_layoutName);
+		document.Layouts.Add(layout);
+		Viewport other = new Viewport();
+		layout.AddViewport(other);
+		layout.LastActiveViewport = other;
+
+		CadDocument read = writeAndRead(document);
+		Layout readLayout = read.Layouts.First(l => l.Name == _layoutName);
+		Viewport readOther = readLayout.Viewports.First(v => v.Handle == other.Handle);
+		Assert.Same(readOther, readLayout.LastActiveViewport);
+
+		readLayout.AssociatedBlock.Entities.Remove(readOther);
+		Assert.Same(readLayout.PaperViewport, readLayout.LastActiveViewport);
+
+		Layout again = writeAndRead(read).Layouts.First(l => l.Name == _layoutName);
+		Assert.NotNull(again.LastActiveViewport);
+		Assert.Equal(again.PaperViewport.Handle, again.LastActiveViewport.Handle);
+		Assert.DoesNotContain(again.Viewports, v => v.Handle == other.Handle);
+	}
+
+	[Fact]
 	public void UpdatePaperViewportKeepsAnExistingLastActiveViewport()
 	{
 		Layout layout = new Layout(_layoutName);
@@ -149,5 +202,12 @@ public class LayoutTests : NonGraphicalObjectTests<Layout>
 		Assert.Equal(layout.PaperViewport.Width, layout.PaperWidth);
 		Assert.Equal(layout.PaperHeight, layout.PaperViewport.ViewHeight);
 		Assert.Equal(new XY(5, 5), layout.PaperViewport.ViewCenter);
+	}
+
+	private static CadDocument writeAndRead(CadDocument document)
+	{
+		MemoryStream stream = new MemoryStream();
+		DwgWriter.Write(stream, document);
+		return DwgReader.Read(new MemoryStream(stream.ToArray()));
 	}
 }

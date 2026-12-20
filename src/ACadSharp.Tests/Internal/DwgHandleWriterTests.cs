@@ -54,7 +54,42 @@ public class DwgHandleWriterTests : DwgSectionWriterTestBase
 		handles.Add(7, 30);
 
 		Assert.Equal(3, handles.Count);
-		Assert.Throws<System.ArgumentException>(() => handles.Sort());
+
+		IReadOnlyList<ulong> duplicates = handles.Sort();
+
+		Assert.Equal(new ulong[] { 7 }, duplicates);
+		Assert.Equal(2, handles.Count);
+		Assert.Equal(3uL, handles.GetHandle(0));
+		Assert.Equal(20L, handles.GetOffset(0));
+		Assert.Equal(7uL, handles.GetHandle(1));
+		Assert.Equal(10L, handles.GetOffset(1));
+		Assert.Empty(handles.Sort());
+	}
+
+	[Fact]
+	public void HandleAddedTwiceKeepsTheFirstOffsetTest()
+	{
+		DwgHandleMap handles = new DwgHandleMap();
+		handles.Add(5, 300);
+		handles.Add(9, 100);
+		handles.Add(5, 200);
+		handles.Add(5, 400);
+		handles.Add(9, 50);
+
+		IReadOnlyList<ulong> duplicates = handles.Sort();
+
+		Assert.Equal(new ulong[] { 5, 9 }, duplicates);
+		Assert.Equal(2, handles.Count);
+		Assert.Equal(200L, handles.GetOffset(0));
+		Assert.Equal(50L, handles.GetOffset(1));
+
+		MemoryStream stream = new MemoryStream();
+		new DwgHandleWriter(ACadVersion.AC1032, stream, handles).Write();
+		IDwgStreamReader sreader = DwgStreamReaderBase.GetStreamHandler(ACadVersion.AC1032, stream, resetPositon: true);
+		var outmap = new DwgHandleReader(ACadVersion.AC1032, sreader).Read();
+		Assert.Equal(2, outmap.Count);
+		Assert.Equal(200L, outmap[5]);
+		Assert.Equal(50L, outmap[9]);
 	}
 
 	[Fact]
