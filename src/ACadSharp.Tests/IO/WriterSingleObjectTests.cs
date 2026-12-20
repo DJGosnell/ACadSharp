@@ -115,6 +115,7 @@ public abstract class WriterSingleObjectTests : IOTestsBase
 		Data.Add(new(nameof(SingleCaseGenerator.SingleMeshWithTextureCoordinates)));
 		Data.Add(new(nameof(SingleCaseGenerator.SingleMaterial)));
 		Data.Add(new(nameof(SingleCaseGenerator.LeaderWithArrowHead)));
+		Data.Add(new(nameof(SingleCaseGenerator.LeaderWithAnnotation)));
 		Data.Add(new(nameof(SingleCaseGenerator.SortedXRecords)));
 		Data.Add(new(nameof(SingleCaseGenerator.ProxyEntityTrueColor)));
 		Data.Add(new(nameof(SingleCaseGenerator.ProxyGraphics)));
@@ -2357,6 +2358,37 @@ public abstract class WriterSingleObjectTests : IOTestsBase
 				Assert.Equal(leader.ArrowHeadEnabled, result.ArrowHeadEnabled);
 				Assert.NotNull(doc.GetCadObject<BlockRecord>(arrowHead.Handle));
 				Assert.NotNull(doc.GetCadObject<DimensionStyle>(style.Handle));
+			};
+		}
+
+		public void LeaderWithAnnotation()
+		{
+			MText note = new MText()
+			{
+				Value = "NOTE",
+				InsertPoint = new CSMath.XYZ(6, 5, 0),
+				Height = 1,
+			};
+
+			Leader leader = new Leader()
+			{
+				Vertices = { new CSMath.XYZ(0, 0, 0), new CSMath.XYZ(5, 5, 0) },
+				CreationType = LeaderCreationType.CreatedWithTextAnnotation,
+			};
+
+			this.Document.Entities.Add(note);
+			this.Document.Entities.Add(leader);
+			leader.AssociatedAnnotation = note;
+
+			this.AssertRoundtrip = (doc) =>
+			{
+				Leader result = doc.GetCadObject<Leader>(leader.Handle);
+
+				Assert.NotNull(result);
+				Assert.Equal(LeaderCreationType.CreatedWithTextAnnotation, result.CreationType);
+				Assert.NotNull(result.AssociatedAnnotation);
+				Assert.Equal(note.Handle, result.AssociatedAnnotation.Handle);
+				Assert.Same(doc.GetCadObject<MText>(note.Handle), result.AssociatedAnnotation);
 			};
 		}
 

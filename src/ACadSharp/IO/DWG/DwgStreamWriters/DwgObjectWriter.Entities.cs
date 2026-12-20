@@ -1186,9 +1186,16 @@ internal partial class DwgObjectWriter : DwgSectionIO
 		}
 
 		//H 340 Associated annotation
-		this._writer.HandleReference(DwgReferenceType.HardPointer, null);
+		this._writer.HandleReference(DwgReferenceType.HardPointer, this.associatedAnnotation(leader));
 		//H 2 DIMSTYLE (hard pointer)
 		this._writer.HandleReference(DwgReferenceType.HardPointer, leader.Style);
+	}
+
+	private Entity associatedAnnotation(Leader leader)
+	{
+		//Only an annotation saved in the same document has a handle the reader can resolve
+		Entity annotation = leader.AssociatedAnnotation;
+		return annotation != null && annotation.Document == leader.Document ? annotation : null;
 	}
 
 	private void writeLeaderLine(MultiLeaderObjectContextData.LeaderLine leaderLine)
