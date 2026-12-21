@@ -45,6 +45,25 @@ public class HatchTests : CommonEntityTests<Hatch>
 	}
 
 	[Fact]
+	public void CloneKeepsTheGradientColors()
+	{
+		Hatch hatch = new Hatch { IsSolid = true, Pattern = HatchPattern.Solid };
+		hatch.GradientColor = new HatchGradientPattern("LINEAR") { Enabled = true, Angle = 0.5 };
+		hatch.GradientColor.Colors.Add(new GradientColor { Value = 0, Color = new Color(1) });
+		hatch.GradientColor.Colors.Add(new GradientColor { Value = 1, Color = new Color(5) });
+
+		Hatch clone = (Hatch)hatch.Clone();
+
+		Assert.Equal(2, hatch.GradientColor.Colors.Count);
+		Assert.Equal(2, clone.GradientColor.Colors.Count);
+		Assert.NotSame(hatch.GradientColor.Colors, clone.GradientColor.Colors);
+		Assert.Equal(new Color(1), clone.GradientColor.Colors[0].Color);
+		Assert.Equal(new Color(5), clone.GradientColor.Colors[1].Color);
+		Assert.True(clone.GradientColor.Enabled);
+		Assert.Equal(0.5, clone.GradientColor.Angle);
+	}
+
+	[Fact]
 	public void CreateHatch()
 	{
 		Hatch hatch = new Hatch();
