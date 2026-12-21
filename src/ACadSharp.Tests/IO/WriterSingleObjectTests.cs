@@ -75,6 +75,7 @@ public abstract class WriterSingleObjectTests : IOTestsBase
 		Data.Add(new(nameof(SingleCaseGenerator.CreateLayout)));
 		Data.Add(new(nameof(SingleCaseGenerator.EntityTransparency)));
 		Data.Add(new(nameof(SingleCaseGenerator.LineTypeWithSegments)));
+		Data.Add(new(nameof(SingleCaseGenerator.LineTypeWithExtendedData)));
 		Data.Add(new(nameof(SingleCaseGenerator.LineTypeWithTextSegment)));
 		Data.Add(new(nameof(SingleCaseGenerator.CreateInsertWithHatch)));
 		Data.Add(new(nameof(SingleCaseGenerator.InsertWithSpatialFilter)));
@@ -2435,6 +2436,33 @@ public abstract class WriterSingleObjectTests : IOTestsBase
 				Assert.NotNull(doc.GetCadObject<LineType>(linetype.Handle));
 				Assert.NotNull(doc.GetCadObject<Line>(line.Handle));
 				Assert.NotNull(doc.GetCadObject<Line>(line1.Handle));
+			};
+		}
+
+		public void LineTypeWithExtendedData()
+		{
+			AppId app = new AppId("my_app");
+			this.Document.AppIds.Add(app);
+
+			LineType lt = new LineType("dashed_with_xdata");
+			lt.AddSegment(new LineType.Segment { Length = 0.5 });
+			lt.AddSegment(new LineType.Segment { Length = -0.25 });
+			lt.ExtendedData.Add(app, new List<ExtendedDataRecord> { new ExtendedDataString("linetype id") });
+			this.Document.LineTypes.Add(lt);
+
+			this.Document.Entities.Add(new Line(new XYZ(0, 0, 0), new XYZ(10, 0, 0)) { LineType = lt });
+
+			this.AssertRoundtrip = (doc) =>
+			{
+				LineType result = doc.GetCadObject<LineType>(lt.Handle);
+
+				Assert.NotNull(result);
+				Assert.Equal(lt.Name, result.Name);
+				Assert.Equal(2, result.Segments.Count());
+				Assert.Equal(-0.25, result.Segments.Last().Length);
+				Assert.True(result.ExtendedData.TryGet(app.Name, out ExtendedData data));
+				ExtendedDataString value = Assert.IsType<ExtendedDataString>(Assert.Single(data.Records));
+				Assert.Equal("linetype id", value.Value);
 			};
 		}
 

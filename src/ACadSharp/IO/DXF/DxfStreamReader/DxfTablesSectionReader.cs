@@ -659,7 +659,13 @@ internal class DxfTablesSectionReader : DxfSectionReaderBase
 					tmp.SegmentTemplates.Add(this.readLineTypeSegment());
 				}
 				while (this._reader.Code == 49);
-				return true;
+
+				//The segments end at the next entry or at the extended data of this one,
+				//the current code has not been read yet
+				if (this._reader.DxfCode == DxfCode.Start)
+					return true;
+
+				return this.readLineType(template, map);
 			case 73:
 				//number of segments
 				return true;
@@ -676,7 +682,8 @@ internal class DxfTablesSectionReader : DxfSectionReaderBase
 		//Jump the 49 code
 		this._reader.ReadNext();
 
-		while (this._reader.Code != 49 && this._reader.Code != 0)
+		//Extended data (codes 1000 and above) follows the last segment of the entry
+		while (this._reader.Code != 49 && this._reader.Code != 0 && this._reader.Code < 1000)
 		{
 			switch (this._reader.Code)
 			{
