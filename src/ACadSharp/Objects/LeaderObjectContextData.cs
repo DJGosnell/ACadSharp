@@ -10,10 +10,10 @@ namespace ACadSharp.Objects;
 /// Represents the context data of a <see cref="Leader"/> in a specific annotation scale.
 /// </summary>
 /// <remarks>
-/// Read from DWG files only. The DWG and DXF writers leave it out.
+/// Read and written in DWG and DXF.
 /// </remarks>
 [DxfName(DxfFileToken.LeaderObjectContextData)]
-[DxfSubClass(DxfSubclassMarker.AnnotScaleObjectContextData)]
+[DxfSubClass(DxfSubclassMarker.LeaderObjectContextData)]
 public class LeaderObjectContextData : AnnotScaleObjectContextData, IDxfClassDefined
 {
 	/// <summary>

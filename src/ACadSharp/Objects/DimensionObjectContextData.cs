@@ -9,7 +9,7 @@ namespace ACadSharp.Objects;
 /// Base class of the context data of a <see cref="Dimension"/> in a specific annotation scale.
 /// </summary>
 /// <remarks>
-/// Read from DWG files only. The DWG and DXF writers leave it out.
+/// Read and written in DWG and DXF.
 /// </remarks>
 [DxfSubClass(DxfSubclassMarker.DimensionObjectContextData)]
 public abstract class DimensionObjectContextData : AnnotScaleObjectContextData

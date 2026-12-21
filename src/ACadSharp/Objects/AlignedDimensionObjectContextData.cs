@@ -9,7 +9,7 @@ namespace ACadSharp.Objects;
 /// Represents the context data of an aligned or linear dimension (<see cref="DimensionAligned"/>) in a specific annotation scale.
 /// </summary>
 /// <remarks>
-/// Read from DWG files only. The DWG and DXF writers leave it out.
+/// Read and written in DWG and DXF.
 /// </remarks>
 [DxfName(DxfFileToken.AlignedDimensionObjectContextData)]
 [DxfSubClass(DxfSubclassMarker.AlignedDimensionObjectContextData)]

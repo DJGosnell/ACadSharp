@@ -9,7 +9,7 @@ namespace ACadSharp.Objects;
 /// Represents the context data of an angular dimension (<see cref="DimensionAngular2Line"/>) in a specific annotation scale.
 /// </summary>
 /// <remarks>
-/// Read from DWG files only. The DWG and DXF writers leave it out.
+/// Read and written in DWG and DXF.
 /// </remarks>
 [DxfName(DxfFileToken.AngularDimensionObjectContextData)]
 [DxfSubClass(DxfSubclassMarker.AngularDimensionObjectContextData)]

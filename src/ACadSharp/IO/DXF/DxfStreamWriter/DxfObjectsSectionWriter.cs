@@ -431,6 +431,18 @@ internal class DxfObjectsSectionWriter : DxfSectionWriterBase
 			case MTextAttributeObjectContextData mtextContextData:
 				this.writeMTextAttributeObjectContextData(mtextContextData);
 				break;
+			case TextObjectContextData textContextData:
+				this.writeTextObjectContextData(textContextData);
+				break;
+			case MTextObjectContextData mtextObjectContextData:
+				this.writeMTextObjectContextData(mtextObjectContextData);
+				break;
+			case LeaderObjectContextData leaderContextData:
+				this.writeLeaderObjectContextData(leaderContextData);
+				break;
+			case DimensionObjectContextData dimensionContextData:
+				this.writeDimensionObjectContextData(dimensionContextData);
+				break;
 			case BookColor bookColor:
 				this.writeBookColor(bookColor);
 				break;
@@ -761,10 +773,7 @@ internal class DxfObjectsSectionWriter : DxfSectionWriterBase
 			case MultiLeaderObjectContextData:
 			case VisualStyle:
 			case ProxyObject:
-			case TextObjectContextData:
-			case MTextObjectContextData:
-			case LeaderObjectContextData:
-			case DimensionObjectContextData:
+			//Hatch context data is read with its scale only: the hatch data that follows is not known.
 			case HatchScaleContextData:
 			case HatchViewContextData:
 				this.notify($"Object not implemented : {co.GetType().FullName}", NotificationType.NotImplemented);
@@ -780,9 +789,136 @@ internal class DxfObjectsSectionWriter : DxfSectionWriterBase
 
 	private void writeAnnotScaleObjectContextData(AnnotScaleObjectContextData contextData)
 	{
+		this._writer.Write(100, DxfSubclassMarker.ObjectContextData);
+
+		this._writer.Write(70, contextData.Version);
+		this._writer.Write(290, contextData.Default);
+
 		this._writer.Write(100, DxfSubclassMarker.AnnotScaleObjectContextData);
 
 		this._writer.WriteHandle(340, contextData.Scale);
+	}
+
+	private void writeDimensionObjectContextData(DimensionObjectContextData contextData)
+	{
+		DxfClassMap map = DxfClassMap.Create<DimensionObjectContextData>();
+
+		this.writeAnnotScaleObjectContextData(contextData);
+
+		this._writer.Write(100, DxfSubclassMarker.DimensionObjectContextData);
+
+		this._writer.Write(10, contextData.TextLocation, map);
+		this._writer.Write(294, contextData.IsDefaultTextLocation, map);
+		this._writer.Write(140, contextData.TextRotation, map);
+		if (contextData.Block != null)
+		{
+			this._writer.Write(2, contextData.Block.Name, map);
+		}
+
+		this._writer.Write(293, contextData.Value293, map);
+		this._writer.Write(298, contextData.TextOutsideLine, map);
+		this._writer.Write(291, contextData.SuppressOutsideExtension, map);
+		this._writer.Write(70, (short)(contextData.TextArrowFit ? 1 : 0), map);
+		this._writer.Write(292, contextData.TextInside, map);
+		this._writer.Write(71, (short)(contextData.TextMovement ? 1 : 0), map);
+		this._writer.Write(280, contextData.OverrideCode, map);
+		this._writer.Write(295, contextData.HasSecondArrow, map);
+		this._writer.Write(296, contextData.FlipSecondArrow, map);
+		this._writer.Write(297, contextData.FlipFirstArrow, map);
+
+		this._writer.Write(100, contextData.SubclassMarker);
+
+		switch (contextData)
+		{
+			case AlignedDimensionObjectContextData aligned:
+				this._writer.Write(11, aligned.DimensionLinePoint);
+				break;
+			case AngularDimensionObjectContextData angular:
+				this._writer.Write(11, angular.ArcPoint);
+				break;
+			case DiametricDimensionObjectContextData diametric:
+				this._writer.Write(11, diametric.FirstArcPoint);
+				this._writer.Write(12, diametric.DefinitionPoint);
+				break;
+			case OrdinateDimensionObjectContextData ordinate:
+				this._writer.Write(11, ordinate.FeatureLocation);
+				this._writer.Write(12, ordinate.LeaderEndpoint);
+				break;
+			case RadialDimensionLargeObjectContextData large:
+				this._writer.Write(11, large.FirstArcPoint);
+				this._writer.Write(12, large.OverrideCenter);
+				this._writer.Write(13, large.JogPoint);
+				break;
+			case RadialDimensionObjectContextData radial:
+				this._writer.Write(11, radial.FirstArcPoint);
+				break;
+		}
+	}
+
+	private void writeLeaderObjectContextData(LeaderObjectContextData contextData)
+	{
+		this.writeAnnotScaleObjectContextData(contextData);
+
+		this._writer.Write(100, DxfSubclassMarker.LeaderObjectContextData);
+
+		this._writer.Write(70, (short)contextData.Vertices.Count);
+		foreach (XYZ vertex in contextData.Vertices)
+		{
+			this._writer.Write(10, vertex);
+		}
+
+		this._writer.Write(11, contextData.HorizontalDirection);
+		this._writer.Write(290, contextData.HookLineOnXDirection);
+		this._writer.Write(12, contextData.AnnotationOffset);
+		this._writer.Write(13, contextData.EndPointProjection);
+	}
+
+	private void writeMTextObjectContextData(MTextObjectContextData contextData)
+	{
+		this.writeAnnotScaleObjectContextData(contextData);
+
+		this._writer.Write(100, DxfSubclassMarker.MTextObjectContextData);
+
+		this._writer.Write(70, (short)contextData.AttachmentPoint);
+		this._writer.Write(10, contextData.Direction);
+		this._writer.Write(11, contextData.InsertPoint);
+		this._writer.Write(40, contextData.RectangleWidth);
+		this._writer.Write(41, contextData.RectangleHeight);
+		this._writer.Write(42, contextData.ExtentsWidth);
+		this._writer.Write(43, contextData.ExtentsHeight);
+		this._writer.Write(71, (short)contextData.ColumnType);
+		if (contextData.ColumnType == ColumnType.NoColumns)
+		{
+			return;
+		}
+
+		bool heights = !contextData.ColumnAutoHeight && contextData.ColumnType == ColumnType.DynamicColumns;
+		this._writer.Write(72, heights ? contextData.ColumnHeights.Count : contextData.ColumnCount);
+		this._writer.Write(44, contextData.ColumnWidth);
+		this._writer.Write(45, contextData.ColumnGutter);
+		this._writer.Write(73, contextData.ColumnAutoHeight);
+		this._writer.Write(74, contextData.ColumnFlowReversed);
+		if (heights)
+		{
+			foreach (double height in contextData.ColumnHeights)
+			{
+				this._writer.Write(46, height);
+			}
+		}
+	}
+
+	private void writeTextObjectContextData(TextObjectContextData contextData)
+	{
+		DxfClassMap map = DxfClassMap.Create<TextObjectContextData>();
+
+		this.writeAnnotScaleObjectContextData(contextData);
+
+		this._writer.Write(100, DxfSubclassMarker.TextObjectContextData);
+
+		this._writer.Write(70, (short)contextData.HorizontalAlignment, map);
+		this._writer.Write(50, contextData.Rotation, map);
+		this._writer.Write(10, contextData.InsertPoint, map);
+		this._writer.Write(11, contextData.AlignmentPoint, map);
 	}
 
 	private void writeBlock1PtParameter(Block1PtParameter parameter)

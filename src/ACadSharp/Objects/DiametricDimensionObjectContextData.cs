@@ -9,7 +9,7 @@ namespace ACadSharp.Objects;
 /// Represents the context data of a diametric dimension (<see cref="DimensionDiameter"/>) in a specific annotation scale.
 /// </summary>
 /// <remarks>
-/// Read from DWG files only. The DWG and DXF writers leave it out.
+/// Read and written in DWG and DXF.
 /// </remarks>
 [DxfName(DxfFileToken.DiametricDimensionObjectContextData)]
 [DxfSubClass(DxfSubclassMarker.DiametricDimensionObjectContextData)]

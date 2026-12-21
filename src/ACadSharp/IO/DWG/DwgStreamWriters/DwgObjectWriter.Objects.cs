@@ -70,11 +70,7 @@ internal partial class DwgObjectWriter : DwgSectionIO
 			case DimensionAssociation:
 			case UnknownNonGraphicalObject:
 			case ProxyObject:
-			//Annotation scale context data that is read only: writing it is not implemented.
-			case TextObjectContextData:
-			case MTextObjectContextData:
-			case LeaderObjectContextData:
-			case DimensionObjectContextData:
+			//Hatch context data is read with its scale only: the hatch data that follows is not known.
 			case HatchScaleContextData:
 			case HatchViewContextData:
 				return true;
@@ -1856,6 +1852,18 @@ internal partial class DwgObjectWriter : DwgSectionIO
 			case BlockReferenceObjectContextData blockContextData:
 				this.writeBlockReferenceObjectContextData(blockContextData);
 				break;
+			case TextObjectContextData textContextData:
+				this.writeTextObjectContextData(textContextData);
+				break;
+			case MTextObjectContextData mtextObjectContextData:
+				this.writeMTextObjectContextData(mtextObjectContextData);
+				break;
+			case LeaderObjectContextData leaderContextData:
+				this.writeLeaderObjectContextData(leaderContextData);
+				break;
+			case DimensionObjectContextData dimensionContextData:
+				this.writeDimensionObjectContextData(dimensionContextData);
+				break;
 			case CadDictionaryWithDefault dictionarydef:
 				this.writeCadDictionaryWithDefault(dictionarydef);
 				break;
@@ -1951,10 +1959,162 @@ internal partial class DwgObjectWriter : DwgSectionIO
 	{
 		//BS	70	Version.
 		this._writer.WriteBitShort(objectContextData.Version);
-		//B	-	Has file to extension dictionary.
-		this._writer.WriteBit(objectContextData.HasFileToExtensionDictionary);
 		//B	290	Default flag.
+		//The extension dictionary flag is the one of the common object data, as the reader expects.
 		this._writer.WriteBit(objectContextData.Default);
+	}
+
+	private void writeTextObjectContextData(TextObjectContextData contextData)
+	{
+		this.writeAnnotScaleObjectContextData(contextData);
+
+		//BS	70	Horizontal alignment
+		this._writer.WriteBitShort((short)contextData.HorizontalAlignment);
+		//BD	50	Rotation
+		this._writer.WriteBitDouble(contextData.Rotation);
+		//2RD	10	Insertion point
+		this._writer.Write2RawDouble(contextData.InsertPoint);
+		//2RD	11	Alignment point
+		this._writer.Write2RawDouble(contextData.AlignmentPoint);
+	}
+
+	private void writeMTextObjectContextData(MTextObjectContextData contextData)
+	{
+		this.writeAnnotScaleObjectContextData(contextData);
+
+		//BL	70	Attachment point
+		this._writer.WriteBitLong((int)contextData.AttachmentPoint);
+		//3BD	10	X axis direction
+		this._writer.Write3BitDouble(contextData.Direction);
+		//3BD	11	Insertion point
+		this._writer.Write3BitDouble(contextData.InsertPoint);
+		//BD	40	Rectangle width
+		this._writer.WriteBitDouble(contextData.RectangleWidth);
+		//BD	41	Rectangle height
+		this._writer.WriteBitDouble(contextData.RectangleHeight);
+		//BD	42	Extents width
+		this._writer.WriteBitDouble(contextData.ExtentsWidth);
+		//BD	43	Extents height
+		this._writer.WriteBitDouble(contextData.ExtentsHeight);
+		//BL	71	Column type
+		this._writer.WriteBitLong((int)contextData.ColumnType);
+		if (contextData.ColumnType == Entities.ColumnType.NoColumns)
+		{
+			return;
+		}
+
+		bool heights = !contextData.ColumnAutoHeight && contextData.ColumnType == Entities.ColumnType.DynamicColumns;
+		//BL	72	Number of columns: the number of heights written when they are written.
+		this._writer.WriteBitLong(heights ? contextData.ColumnHeights.Count : contextData.ColumnCount);
+		//BD	44	Column width
+		this._writer.WriteBitDouble(contextData.ColumnWidth);
+		//BD	45	Gutter
+		this._writer.WriteBitDouble(contextData.ColumnGutter);
+		//B	73	Auto height
+		this._writer.WriteBit(contextData.ColumnAutoHeight);
+		//B	74	Flow reversed
+		this._writer.WriteBit(contextData.ColumnFlowReversed);
+
+		if (heights)
+		{
+			foreach (double height in contextData.ColumnHeights)
+			{
+				//BD	46	Column height
+				this._writer.WriteBitDouble(height);
+			}
+		}
+	}
+
+	private void writeLeaderObjectContextData(LeaderObjectContextData contextData)
+	{
+		this.writeAnnotScaleObjectContextData(contextData);
+
+		//BL	70	Number of points
+		this._writer.WriteBitLong(contextData.Vertices.Count);
+		foreach (XYZ vertex in contextData.Vertices)
+		{
+			//3BD	10	Point
+			this._writer.Write3BitDouble(vertex);
+		}
+
+		//3BD	11	Horizontal direction
+		this._writer.Write3BitDouble(contextData.HorizontalDirection);
+		//B	290	Hookline on x direction
+		this._writer.WriteBit(contextData.HookLineOnXDirection);
+		//3BD	12	Annotation offset
+		this._writer.Write3BitDouble(contextData.AnnotationOffset);
+		//3BD	13	End point projection
+		this._writer.Write3BitDouble(contextData.EndPointProjection);
+	}
+
+	private void writeDimensionObjectContextData(DimensionObjectContextData contextData)
+	{
+		this.writeAnnotScaleObjectContextData(contextData);
+
+		//2RD	10	Text location
+		this._writer.Write2RawDouble(contextData.TextLocation);
+		//B	294	Default text location
+		this._writer.WriteBit(contextData.IsDefaultTextLocation);
+		//BD	140	Text rotation
+		this._writer.WriteBitDouble(contextData.TextRotation);
+		//H	2	Block of this scale (hard pointer)
+		this._writer.HandleReference(DwgReferenceType.HardPointer, contextData.Block);
+		//B	293	Unknown
+		this._writer.WriteBit(contextData.Value293);
+		//B	298	DIMTOFL
+		this._writer.WriteBit(contextData.TextOutsideLine);
+		//B	291	DIMOSXD
+		this._writer.WriteBit(contextData.SuppressOutsideExtension);
+		//B	70	DIMATFIT
+		this._writer.WriteBit(contextData.TextArrowFit);
+		//B	292	DIMTIX
+		this._writer.WriteBit(contextData.TextInside);
+		//B	71	DIMTMOVE
+		this._writer.WriteBit(contextData.TextMovement);
+		//RC	280	Override code
+		this._writer.WriteByte(contextData.OverrideCode);
+		//B	295	Has second arrow
+		this._writer.WriteBit(contextData.HasSecondArrow);
+		//B	296	Flip second arrow
+		this._writer.WriteBit(contextData.FlipSecondArrow);
+		//B	297	Flip first arrow
+		this._writer.WriteBit(contextData.FlipFirstArrow);
+
+		switch (contextData)
+		{
+			case AlignedDimensionObjectContextData aligned:
+				//3BD	11	Dimension line point
+				this._writer.Write3BitDouble(aligned.DimensionLinePoint);
+				break;
+			case AngularDimensionObjectContextData angular:
+				//3BD	11	Arc point
+				this._writer.Write3BitDouble(angular.ArcPoint);
+				break;
+			case DiametricDimensionObjectContextData diametric:
+				//3BD	11	First arc point
+				this._writer.Write3BitDouble(diametric.FirstArcPoint);
+				//3BD	12	Definition point
+				this._writer.Write3BitDouble(diametric.DefinitionPoint);
+				break;
+			case OrdinateDimensionObjectContextData ordinate:
+				//3BD	11	Feature location
+				this._writer.Write3BitDouble(ordinate.FeatureLocation);
+				//3BD	12	Leader end point
+				this._writer.Write3BitDouble(ordinate.LeaderEndpoint);
+				break;
+			case RadialDimensionLargeObjectContextData large:
+				//3BD	11	First arc point
+				this._writer.Write3BitDouble(large.FirstArcPoint);
+				//3BD	12	Override center
+				this._writer.Write3BitDouble(large.OverrideCenter);
+				//3BD	13	Jog point
+				this._writer.Write3BitDouble(large.JogPoint);
+				break;
+			case RadialDimensionObjectContextData radial:
+				//3BD	11	First arc point
+				this._writer.Write3BitDouble(radial.FirstArcPoint);
+				break;
+		}
 	}
 
 	private void writeObjects()

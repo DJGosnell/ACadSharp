@@ -101,6 +101,61 @@ internal class DxfObjectsSectionReader : DxfSectionReaderBase
 		}
 	}
 
+	private bool readDimensionObjectContextData(CadTemplate template, DxfMap map)
+	{
+		var tmp = template as CadDimensionObjectContextDataTemplate;
+		switch (this._reader.Code)
+		{
+			case 2:
+				tmp.BlockName = this._reader.ValueAsString;
+				return true;
+			default:
+				return this.readAnnotScaleObjectContextData(template, map);
+		}
+	}
+
+	private bool readLeaderObjectContextData(CadTemplate template, DxfMap map)
+	{
+		var contextData = template.CadObject as LeaderObjectContextData;
+		if (this.currentSubclass != DxfSubclassMarker.LeaderObjectContextData)
+		{
+			return this.readAnnotScaleObjectContextData(template, map);
+		}
+
+		switch (this._reader.Code)
+		{
+			case 10:
+				contextData.Vertices.Add(new XYZ(this._reader.ValueAsDouble, 0, 0));
+				return true;
+			case 20 when contextData.Vertices.Count > 0:
+				XYZ y = contextData.Vertices[contextData.Vertices.Count - 1];
+				contextData.Vertices[contextData.Vertices.Count - 1] = new XYZ(y.X, this._reader.ValueAsDouble, y.Z);
+				return true;
+			case 30 when contextData.Vertices.Count > 0:
+				XYZ z = contextData.Vertices[contextData.Vertices.Count - 1];
+				contextData.Vertices[contextData.Vertices.Count - 1] = new XYZ(z.X, z.Y, this._reader.ValueAsDouble);
+				return true;
+			case 70:
+				//Number of points: the points follow.
+				return true;
+			default:
+				return this.readAnnotScaleObjectContextData(template, map);
+		}
+	}
+
+	private bool readMTextObjectContextData(CadTemplate template, DxfMap map)
+	{
+		var contextData = template.CadObject as MTextObjectContextData;
+		switch (this._reader.Code)
+		{
+			case 46:
+				contextData.ColumnHeights.Add(this._reader.ValueAsDouble);
+				return true;
+			default:
+				return this.readAnnotScaleObjectContextData(template, map);
+		}
+	}
+
 	private bool readBlock1PtParameter(CadTemplate template, DxfMap map)
 	{
 		CadBlock1PtParameterTemplate tmp = template as CadBlock1PtParameterTemplate;
@@ -2116,6 +2171,24 @@ internal class DxfObjectsSectionReader : DxfSectionReaderBase
 				return this.readObjectCodes<BlockReferenceObjectContextData>(new CadAnnotScaleObjectContextDataTemplate(new BlockReferenceObjectContextData()), this.readAnnotScaleObjectContextData);
 			case DxfFileToken.MTextAttributeObjectContextData:
 				return this.readObjectCodes<MTextAttributeObjectContextData>(new CadAnnotScaleObjectContextDataTemplate(new MTextAttributeObjectContextData()), this.readAnnotScaleObjectContextData);
+			case DxfFileToken.TextObjectContextData:
+				return this.readObjectCodes<TextObjectContextData>(new CadAnnotScaleObjectContextDataTemplate(new TextObjectContextData()), this.readAnnotScaleObjectContextData);
+			case DxfFileToken.MTextObjectContextData:
+				return this.readObjectCodes<MTextObjectContextData>(new CadAnnotScaleObjectContextDataTemplate(new MTextObjectContextData()), this.readMTextObjectContextData);
+			case DxfFileToken.LeaderObjectContextData:
+				return this.readObjectCodes<LeaderObjectContextData>(new CadAnnotScaleObjectContextDataTemplate(new LeaderObjectContextData()), this.readLeaderObjectContextData);
+			case DxfFileToken.AlignedDimensionObjectContextData:
+				return this.readObjectCodes<AlignedDimensionObjectContextData>(new CadDimensionObjectContextDataTemplate(new AlignedDimensionObjectContextData()), this.readDimensionObjectContextData);
+			case DxfFileToken.AngularDimensionObjectContextData:
+				return this.readObjectCodes<AngularDimensionObjectContextData>(new CadDimensionObjectContextDataTemplate(new AngularDimensionObjectContextData()), this.readDimensionObjectContextData);
+			case DxfFileToken.DiametricDimensionObjectContextData:
+				return this.readObjectCodes<DiametricDimensionObjectContextData>(new CadDimensionObjectContextDataTemplate(new DiametricDimensionObjectContextData()), this.readDimensionObjectContextData);
+			case DxfFileToken.OrdinateDimensionObjectContextData:
+				return this.readObjectCodes<OrdinateDimensionObjectContextData>(new CadDimensionObjectContextDataTemplate(new OrdinateDimensionObjectContextData()), this.readDimensionObjectContextData);
+			case DxfFileToken.RadialDimensionObjectContextData:
+				return this.readObjectCodes<RadialDimensionObjectContextData>(new CadDimensionObjectContextDataTemplate(new RadialDimensionObjectContextData()), this.readDimensionObjectContextData);
+			case DxfFileToken.RadialDimensionLargeObjectContextData:
+				return this.readObjectCodes<RadialDimensionLargeObjectContextData>(new CadDimensionObjectContextDataTemplate(new RadialDimensionLargeObjectContextData()), this.readDimensionObjectContextData);
 			case DxfFileToken.ObjectPlaceholder:
 				return this.readObjectCodes<AcdbPlaceHolder>(new CadNonGraphicalObjectTemplate(new AcdbPlaceHolder()), this.readObjectSubclassMap);
 			case DxfFileToken.ObjectDBColor:

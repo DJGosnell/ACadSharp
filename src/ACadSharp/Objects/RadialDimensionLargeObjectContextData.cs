@@ -9,7 +9,7 @@ namespace ACadSharp.Objects;
 /// Represents the context data of a jogged radius dimension (<see cref="DimensionRadius"/> with a jog) in a specific annotation scale.
 /// </summary>
 /// <remarks>
-/// Read from DWG files only. The DWG and DXF writers leave it out.
+/// Read and written in DWG and DXF.
 /// </remarks>
 [DxfName(DxfFileToken.RadialDimensionLargeObjectContextData)]
 [DxfSubClass(DxfSubclassMarker.RadialDimensionLargeObjectContextData)]

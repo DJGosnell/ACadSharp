@@ -9,7 +9,7 @@ namespace ACadSharp.Objects;
 /// Represents the context data of an ordinate dimension (<see cref="DimensionOrdinate"/>) in a specific annotation scale.
 /// </summary>
 /// <remarks>
-/// Read from DWG files only. The DWG and DXF writers leave it out.
+/// Read and written in DWG and DXF.
 /// </remarks>
 [DxfName(DxfFileToken.OrdinateDimensionObjectContextData)]
 [DxfSubClass(DxfSubclassMarker.OrdinateDimensionObjectContextData)]

@@ -9,10 +9,10 @@ namespace ACadSharp.Objects;
 /// Represents the context data of a <see cref="TextEntity"/> in a specific annotation scale.
 /// </summary>
 /// <remarks>
-/// Read from DWG files only. The DWG and DXF writers leave it out.
+/// Read and written in DWG and DXF.
 /// </remarks>
 [DxfName(DxfFileToken.TextObjectContextData)]
-[DxfSubClass(DxfSubclassMarker.AnnotScaleObjectContextData)]
+[DxfSubClass(DxfSubclassMarker.TextObjectContextData)]
 public class TextObjectContextData : AnnotScaleObjectContextData, IDxfClassDefined
 {
 	/// <summary>
