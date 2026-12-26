@@ -181,4 +181,25 @@ public class DwgHeaderValuesTests : DwgSectionWriterTestBase
 		Assert.Equal("TRACKS", header.DimensionTex1, ignoreCase: true);
 		Assert.Equal("ZIGZAG", header.DimensionTex2, ignoreCase: true);
 	}
+
+	[Theory]
+	[MemberData(nameof(HeaderVersions))]
+	public void SuppressedDimensionLinesAndExtensionLinesAreFourValues(ACadVersion version)
+	{
+		for (int i = 0; i < 4; i++)
+		{
+			CadHeader read = roundTrip(version, h =>
+			{
+				h.DimensionSuppressFirstDimensionLine = i == 0;
+				h.DimensionSuppressSecondDimensionLine = i == 1;
+				h.DimensionSuppressFirstExtensionLine = i == 2;
+				h.DimensionSuppressSecondExtensionLine = i == 3;
+			});
+
+			Assert.Equal(i == 0, read.DimensionSuppressFirstDimensionLine);
+			Assert.Equal(i == 1, read.DimensionSuppressSecondDimensionLine);
+			Assert.Equal(i == 2, read.DimensionSuppressFirstExtensionLine);
+			Assert.Equal(i == 3, read.DimensionSuppressSecondExtensionLine);
+		}
+	}
 }
