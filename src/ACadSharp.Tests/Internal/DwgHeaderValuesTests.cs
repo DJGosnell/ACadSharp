@@ -202,4 +202,21 @@ public class DwgHeaderValuesTests : DwgSectionWriterTestBase
 			Assert.Equal(i == 3, read.DimensionSuppressSecondExtensionLine);
 		}
 	}
+
+	[Theory]
+	[MemberData(nameof(HeaderVersions))]
+	public void EditingTimesKeepTheirDaysAndTheTimeOfTheDay(ACadVersion version)
+	{
+		TimeSpan editing = new TimeSpan(33, 21, 36, 5, 250);
+		TimeSpan timer = new TimeSpan(0, 23, 59, 59, 999);
+
+		CadHeader read = roundTrip(version, h =>
+		{
+			h.TotalEditingTime = editing;
+			h.UserElapsedTimeSpan = timer;
+		});
+
+		Assert.Equal(editing, read.TotalEditingTime);
+		Assert.Equal(timer, read.UserElapsedTimeSpan);
+	}
 }
