@@ -829,6 +829,11 @@ internal abstract partial class DxfSectionWriterBase
 
 		this._writer.Write(DxfCode.Subclass, insert.SubclassMarker);
 
+		if (insert.HasAttributes)
+		{
+			this._writer.Write(66, 1);
+		}
+
 		this._writer.WriteName(2, insert.Block, map);
 
 		this._writer.Write(10, insert.InsertPoint, map);
@@ -851,8 +856,6 @@ internal abstract partial class DxfSectionWriterBase
 
 		if (insert.HasAttributes)
 		{
-			this._writer.Write(66, 1);
-
 			foreach (var att in insert.Attributes)
 			{
 				this.writeEntity(att);
