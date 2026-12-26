@@ -552,7 +552,7 @@ internal partial class DwgObjectReader : DwgSectionIO
 		this.readBlock1PtParameter(template);
 
 		//281
-		blockVisibilityParameter.ChainActions = this._mergedReaders.ReadBit();
+		blockVisibilityParameter.Value281 = this._mergedReaders.ReadBit();
 		//301
 		blockVisibilityParameter.Label = this._mergedReaders.ReadVariableText();
 		//302

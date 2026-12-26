@@ -509,7 +509,7 @@ internal partial class DwgObjectWriter : DwgSectionIO
 	{
 		this.writeBlock1PtParameter(parameter);
 
-		this._writer.WriteBit(parameter.ChainActions);
+		this._writer.WriteBit(parameter.Value281);
 		this._writer.WriteVariableText(parameter.Label);
 		this._writer.WriteVariableText(parameter.Description);
 		this._writer.WriteBit(parameter.Value91);

@@ -100,6 +100,26 @@ public class DynamicBlockVisibilityTests
 		Assert.Same(first.Block, second.Block);
 	}
 
+	/// <summary>
+	/// The code 281 stands in AcDbBlockParameter and in AcDbBlockVisibilityParameter, with a value of its own in each.
+	/// </summary>
+	[Theory]
+	[MemberData(nameof(Formats))]
+	public void ChainActionsAndTheFlagOfTheVisibilityParameterAreTwoValues(bool dxf, ACadVersion version)
+	{
+		foreach (bool chainActions in new[] { false, true })
+		{
+			CadDocument doc = createDocument(version, out BlockRecord block, out _);
+			block.VisibilityParameter.ChainActions = chainActions;
+			block.VisibilityParameter.Value281 = !chainActions;
+
+			BlockVisibilityParameter parameter = roundTrip(doc, dxf, true).BlockRecords[_blockName].VisibilityParameter;
+
+			Assert.Equal(chainActions, parameter.ChainActions);
+			Assert.Equal(!chainActions, parameter.Value281);
+		}
+	}
+
 	[Theory]
 	[MemberData(nameof(Formats))]
 	public void DocumentWithoutDynamicBlocks(bool dxf, ACadVersion version)
@@ -160,6 +180,8 @@ public class DynamicBlockVisibilityTests
 		Assert.Equal(
 			new[] { "VisibilityState0", "VisibilityState1", "HideAll", "ShowAll" },
 			parameter.States.Values.Select(s => s.Name).ToArray());
+		Assert.False(parameter.ChainActions);
+		Assert.True(parameter.Value281);
 		Assert.Equal(5, parameter.Entities.Count);
 		Assert.Equal(new[] { 4, 3, 2, 3 }, parameter.States.Values.Select(s => s.Entities.Count).ToArray());
 
