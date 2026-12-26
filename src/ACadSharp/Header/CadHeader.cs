@@ -1951,6 +1951,15 @@ public class CadHeader
 	[CadSystemVariable("$INTERFERECOLOR", 62)]
 	public Color InterfereColor { get; set; } = new Color(1);
 
+	/// <summary>
+	/// Color of the polylines at the intersections of 3D surfaces in a hidden view.
+	/// </summary>
+	/// <remarks>
+	/// System variable INTERSECTIONCOLOR. The color <see cref="Color.ByEntity"/> uses the color of the entity.
+	/// </remarks>
+	[CadSystemVariable("$INTERSECTIONCOLOR", 70)]
+	public Color IntersectionColor { get; set; } = Color.ByEntity;
+
 	public byte IntersectionDisplay { get; set; }
 
 	/// <summary>

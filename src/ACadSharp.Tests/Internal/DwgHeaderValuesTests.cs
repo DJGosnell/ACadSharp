@@ -219,4 +219,53 @@ public class DwgHeaderValuesTests : DwgSectionWriterTestBase
 		Assert.Equal(editing, read.TotalEditingTime);
 		Assert.Equal(timer, read.UserElapsedTimeSpan);
 	}
+
+	[Theory]
+	[MemberData(nameof(HeaderVersions))]
+	public void IntersectionColorAndInterfereColorAreTwoValues(ACadVersion version)
+	{
+		CadHeader read = roundTrip(version, h =>
+		{
+			h.IntersectionColor = new Color(3);
+			h.InterfereColor = new Color(5);
+		});
+
+		//The first is stored from R2004 on, the second from R2007 on
+		CadHeader defaults = new CadHeader();
+		Assert.Equal(version >= ACadVersion.AC1018 ? new Color(3) : defaults.IntersectionColor, read.IntersectionColor);
+		Assert.Equal(version >= ACadVersion.AC1021 ? new Color(5) : defaults.InterfereColor, read.InterfereColor);
+	}
+
+	[Fact]
+	public void IntersectionColorIsReadFromAutoCadFiles()
+	{
+		string sample = Path.Combine(TestVariables.SamplesFolder, "sample_AC1032");
+		CadHeader dwg = DwgReader.Read(sample + ".dwg").Header;
+		CadHeader dxf = DxfReader.Read(sample + "_ascii.dxf").Header;
+
+		Assert.Equal(Color.ByEntity, dwg.IntersectionColor);
+		Assert.Equal(new Color(1), dwg.InterfereColor);
+		Assert.Equal(Color.ByEntity, dxf.IntersectionColor);
+		Assert.Equal(new Color(1), dxf.InterfereColor);
+	}
+
+	[Fact]
+	public void IntersectionColorSurvivesDxf()
+	{
+		CadDocument document = new CadDocument();
+		document.Header.IntersectionColor = new Color(3);
+		document.Header.InterfereColor = new Color(5);
+
+		MemoryStream stream = new MemoryStream();
+		using (DxfWriter writer = new DxfWriter(stream, document, false))
+		{
+			writer.Configuration.WriteAllHeaderVariables = true;
+			writer.Write();
+		}
+
+		using DxfReader reader = new DxfReader(new MemoryStream(stream.ToArray()));
+		CadHeader read = reader.Read().Header;
+		Assert.Equal(new Color(3), read.IntersectionColor);
+		Assert.Equal(new Color(5), read.InterfereColor);
+	}
 }

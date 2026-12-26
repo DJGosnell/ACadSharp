@@ -936,7 +936,7 @@ namespace ACadSharp.IO.DWG
 				//BS : OBSCUREDCOLOR
 				this._writer.WriteBitShort(this._header.ObscuredColor.Index);
 				//BS : INTERSECTIONCOLOR
-				this._writer.WriteBitShort(this._header.InterfereColor.Index);
+				this._writer.WriteBitShort(this._header.IntersectionColor.Index);
 				//RC : OBSCUREDLTYPE
 				this._writer.WriteByte(this._header.ObscuredType);
 				//RC: INTERSECTIONDISPLAY

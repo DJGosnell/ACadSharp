@@ -955,7 +955,7 @@ namespace ACadSharp.IO.DWG
 				//BS : OBSCUREDCOLOR
 				_header.ObscuredColor = new Color(_reader.ReadBitShort());
 				//BS : INTERSECTIONCOLOR
-				_header.InterfereColor = new Color(_reader.ReadBitShort());
+				_header.IntersectionColor = new Color(_reader.ReadBitShort());
 				//RC : OBSCUREDLTYPE
 				_header.ObscuredType = _reader.ReadByte();
 				//RC: INTERSECTIONDISPLAY
