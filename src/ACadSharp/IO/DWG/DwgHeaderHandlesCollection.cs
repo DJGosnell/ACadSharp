@@ -115,7 +115,7 @@ namespace ACadSharp.IO.DWG
 
 			if (builder.TryGetCadObject(this.DIMLDRBLK, out record))
 			{
-				header.DimensionBlockName = record.Name;
+				header.ArrowBlockName = record.Name;
 			}
 
 			if (builder.TryGetCadObject(this.DIMBLK1, out record))
@@ -127,6 +127,24 @@ namespace ACadSharp.IO.DWG
 			{
 				header.DimensionBlockNameSecond = record.Name;
 			}
+
+			header.DimensionLineType = lineTypeName(this.DIMLTYPE, header.DimensionLineType, builder);
+			header.DimensionTex1 = lineTypeName(this.DIMLTEX1, header.DimensionTex1, builder);
+			header.DimensionTex2 = lineTypeName(this.DIMLTEX2, header.DimensionTex2, builder);
+		}
+
+		/// <summary>
+		/// The name of a line type, empty for the null handle of a variable that is not set. The versions before R2007
+		/// do not store the handle, the header then keeps its value.
+		/// </summary>
+		private static string lineTypeName(ulong? handle, string current, DwgDocumentBuilder builder)
+		{
+			if (builder.TryGetCadObject(handle, out LineType lineType))
+			{
+				return lineType.Name;
+			}
+
+			return handle == 0 ? string.Empty : current;
 		}
 
 		private ulong? getHandle([CallerMemberName] string name = null)

@@ -1,6 +1,7 @@
 ﻿using ACadSharp.Header;
 using ACadSharp.IO.DWG.DwgStreamWriters;
 using ACadSharp.Objects;
+using ACadSharp.Tables;
 using CSUtilities.IO;
 using System.IO;
 using System.Text;
@@ -752,24 +753,24 @@ namespace ACadSharp.IO.DWG
 				//H: DIMTXSTY(hard pointer)
 				this._writer.HandleReference(DwgReferenceType.HardPointer, this._header.DimensionTextStyle);
 				//H: DIMLDRBLK(hard pointer)
-				this._writer.HandleReference(DwgReferenceType.HardPointer, null);
+				this._writer.HandleReference(DwgReferenceType.HardPointer, this.arrowBlock(this._header.ArrowBlockName));
 				//H: DIMBLK(hard pointer)
-				this._writer.HandleReference(DwgReferenceType.HardPointer, null);
+				this._writer.HandleReference(DwgReferenceType.HardPointer, this.arrowBlock(this._header.DimensionBlockName));
 				//H: DIMBLK1(hard pointer)
-				this._writer.HandleReference(DwgReferenceType.HardPointer, null);
+				this._writer.HandleReference(DwgReferenceType.HardPointer, this.arrowBlock(this._header.DimensionBlockNameFirst));
 				//H: DIMBLK2(hard pointer)
-				this._writer.HandleReference(DwgReferenceType.HardPointer, null);
+				this._writer.HandleReference(DwgReferenceType.HardPointer, this.arrowBlock(this._header.DimensionBlockNameSecond));
 			}
 
 			//R2007+ Only:
 			if (this.R2007Plus)
 			{
 				//H : DIMLTYPE (hard pointer)
-				this._writer.HandleReference(DwgReferenceType.HardPointer, null);
+				this._writer.HandleReference(DwgReferenceType.HardPointer, this.lineType(this._header.DimensionLineType));
 				//H: DIMLTEX1(hard pointer)
-				this._writer.HandleReference(DwgReferenceType.HardPointer, null);
+				this._writer.HandleReference(DwgReferenceType.HardPointer, this.lineType(this._header.DimensionTex1));
 				//H: DIMLTEX2(hard pointer)
-				this._writer.HandleReference(DwgReferenceType.HardPointer, null);
+				this._writer.HandleReference(DwgReferenceType.HardPointer, this.lineType(this._header.DimensionTex2));
 			}
 
 			//R2000+ Only:
@@ -1073,6 +1074,37 @@ namespace ACadSharp.IO.DWG
 				&& this._document.RootDictionary.TryGetEntry(name, out CadDictionary dictionary))
 			{
 				return dictionary;
+			}
+
+			return null;
+		}
+
+		/// <summary>
+		/// The block record of an arrow, null when there is none. The header of a DXF file has the arrow blocks of
+		/// AutoCAD without the underscore their record name starts with.
+		/// </summary>
+		private BlockRecord arrowBlock(string name)
+		{
+			if (string.IsNullOrEmpty(name))
+			{
+				return null;
+			}
+
+			if (this._document.BlockRecords.TryGetValue(name, out BlockRecord record)
+				|| this._document.BlockRecords.TryGetValue($"_{name}", out record))
+			{
+				return record;
+			}
+
+			return null;
+		}
+
+		private LineType lineType(string name)
+		{
+			if (!string.IsNullOrEmpty(name)
+				&& this._document.LineTypes.TryGetValue(name, out LineType lineType))
+			{
+				return lineType;
 			}
 
 			return null;

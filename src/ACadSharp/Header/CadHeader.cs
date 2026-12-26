@@ -1089,7 +1089,7 @@ public class CadHeader
 	/// System variable DIMLTYPE
 	/// </remarks>
 	[CadSystemVariable("$DIMLTYPE", 6)]
-	public string DimensionLineType { get; set; } = "ByBlock";
+	public string DimensionLineType { get; set; } = string.Empty;
 
 	/// <summary>
 	/// Dimension line lineweight
@@ -1327,7 +1327,7 @@ public class CadHeader
 	/// System variable DIMLTEX1
 	/// </remarks>
 	[CadSystemVariable("$DIMLTEX1", 6)]
-	public string DimensionTex1 { get; set; } = "ByBlock";
+	public string DimensionTex1 { get; set; } = string.Empty;
 
 	/// <summary>
 	/// Undocumented
@@ -1336,7 +1336,7 @@ public class CadHeader
 	/// System variable DIMLTEX2
 	/// </remarks>
 	[CadSystemVariable("$DIMLTEX2", 6)]
-	public string DimensionTex2 { get; set; } = "ByBlock";
+	public string DimensionTex2 { get; set; } = string.Empty;
 
 	/// <summary>
 	/// Undocumented
