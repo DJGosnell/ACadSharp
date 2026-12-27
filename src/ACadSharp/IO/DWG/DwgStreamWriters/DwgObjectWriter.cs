@@ -825,8 +825,8 @@ internal partial class DwgObjectWriter : DwgSectionIO
 			this._writer.WriteBitShort((short)dimStyle.AlternateUnitToleranceZeroHandling);
 			//DIMUPT B 288
 			this._writer.WriteBit(dimStyle.CursorUpdate);
-			//DIMFIT BS 287
-			this._writer.WriteBitShort(3);
+			//DIMATFIT BS 289, in the place of DIMFIT
+			this._writer.WriteBitShort((short)dimStyle.DimensionTextArrowFit);
 		}
 
 		//R2007+:
